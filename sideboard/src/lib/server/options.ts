@@ -1,22 +1,80 @@
 /**
  * Add-on options mapper. Ported from `optionsToConfig` in `legacy/server.js`:
  * `/data/options.json` is flat snake_case (see `config.yaml`) and is mapped to
- * the nested config shape. Row R10 extends this with the v2 keys.
+ * the nested config shape. R10 extends it with the v2 keys.
+ *
+ * Nothing here throws on odd input. A value of the wrong type falls back to the
+ * default for that key, so a hand-edited options file still boots the board.
  */
 
 import type { AddonOptions, RawConfig, Screen } from '#lib/types.ts';
 
+const SCREENS: readonly string[] = ['morning', 'evening', 'night', 'ambient'];
+
+/** A trimmed non-blank string, else null. */
+function s(v: unknown): string | null {
+	return typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
+}
+
+/** Trimmed non-blank strings from a list. A value that is not a list is an empty list. */
+function list(v: unknown): string[] {
+	if (!Array.isArray(v)) return [];
+	const out: string[] = [];
+	for (const item of v) {
+		const t = s(item);
+		if (t !== null) out.push(t);
+	}
+	return out;
+}
+
+/** A finite number (numeric strings accepted) or null. Blank, null and junk are null. */
+function numOrNull(v: unknown): number | null {
+	if (typeof v === 'number') return Number.isFinite(v) ? v : null;
+	if (typeof v === 'string' && v.trim() !== '') {
+		const n = Number(v);
+		return Number.isFinite(n) ? n : null;
+	}
+	return null;
+}
+
+function num(v: unknown, fallback: number): number {
+	return numOrNull(v) ?? fallback;
+}
+
+function str(v: unknown, fallback: string): string {
+	return typeof v === 'string' ? v : fallback;
+}
+
+/** `sensor_places` rows to a record of entity id to label. Later rows win. */
+function places(v: unknown): Record<string, string> {
+	const map = new Map<string, string>();
+	if (Array.isArray(v)) {
+		for (const row of v) {
+			if (!row || typeof row !== 'object' || Array.isArray(row)) continue;
+			const entity = s((row as Record<string, unknown>).entity);
+			const place = s((row as Record<string, unknown>).place);
+			if (entity !== null && place !== null) map.set(entity, place);
+		}
+	}
+	return Object.fromEntries(map);
+}
+
 export function optionsToConfig(o: AddonOptions): RawConfig {
-	const s = (v: unknown): string | null =>
-		typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
+	// A non-object file (null, a list) reads as an empty options file.
+	if (!o || typeof o !== 'object') o = {};
+	const dayShows = typeof o.day_shows === 'string' ? o.day_shows.trim() : '';
 	return {
-		port: o.port ?? 8090,
+		port: num(o.port, 8090),
 		haUrl: null,
 		entities: {
 			weather: s(o.weather_entity),
 			outdoorWeather: s(o.outdoor_weather_entity),
 			sun: 'sun.sun',
 			indoorTemp: s(o.indoor_temp_entity),
+			indoorHumidity: s(o.indoor_humidity_entity),
+			outdoorTemp: s(o.outdoor_temp_entity),
+			outdoorHumidity: s(o.outdoor_humidity_entity),
+			outdoorWind: s(o.outdoor_wind_entity),
 			outdoorAqi: s(o.outdoor_aqi_entity),
 			indoorAqi: s(o.indoor_aqi_entity),
 			energyToday: s(o.energy_today_entity),
@@ -25,34 +83,45 @@ export function optionsToConfig(o: AddonOptions): RawConfig {
 			familyCalendar: s(o.family_calendar),
 			binsSource: s(o.bins_source),
 			nwsAlertEntity: s(o.nws_alert_entity),
-			leakSensors: (o.leak_sensors || []).map(s).filter(Boolean),
-			coSensors: (o.co_sensors || []).map(s).filter(Boolean),
+			leakSensors: list(o.leak_sensors),
+			coSensors: list(o.co_sensors),
+			smokeSensors: list(o.smoke_sensors),
 			radonSensor: s(o.radon_sensor),
-			doorSensors: (o.door_sensors || []).map(s).filter(Boolean),
-			garageDoors: (o.garage_doors || []).map(s).filter(Boolean),
+			doorSensors: list(o.door_sensors),
+			garageDoors: list(o.garage_doors),
 			birdnetSensor: s(o.birdnet_sensor),
 			commuteSensor: s(o.commute_sensor),
 			workdaySensor: s(o.workday_sensor),
 			commutePresence: s(o.commute_presence)
 		},
+		places: places(o.sensor_places),
 		dayparts: {
-			morningStart: o.morning_start ?? '05:30',
-			morningEnd: o.morning_end ?? '09:30',
-			eveningStart: o.evening_start ?? '16:30',
-			eveningEnd: o.evening_end ?? '22:30',
-			// 1.x default, kept for add-on installs. The v2 default for JSON configs is 'ambient'.
-			dayShows: (o.day_shows ?? 'evening') as Screen
+			morningStart: str(o.morning_start, '05:30'),
+			morningEnd: str(o.morning_end, '09:30'),
+			eveningStart: str(o.evening_start, '16:30'),
+			eveningEnd: str(o.evening_end, '22:30'),
+			// An options file saved by 1.1.0 always carries day_shows, so an upgrade keeps it.
+			// Missing or unknown: the v2 default, ambient (D6).
+			dayShows: (SCREENS.includes(dayShows) ? dayShows : 'ambient') as Screen
 		},
-		prepBufferMin: o.prep_buffer_min ?? 15,
-		aqiAlertThreshold: o.aqi_alert_threshold ?? 125,
-		coAlertPpm: o.co_alert_ppm ?? 9,
-		radonAlertPciL: o.radon_alert_pci_l ?? 4,
-		maxAlerts: o.max_alerts ?? 3,
-		birdMaxAgeHours: o.bird_max_age_hours ?? 12,
-		rainProbThreshold: o.rain_prob_threshold ?? 40,
-		gasThermsPerFt3: o.gas_therms_per_ft3 ?? 0.01037,
+		prepBufferMin: num(o.prep_buffer_min, 15),
+		aqiAlertThreshold: num(o.aqi_alert_threshold, 125),
+		coAlertPpm: num(o.co_alert_ppm, 9),
+		radonAlertPciL: num(o.radon_alert_pci_l, 4),
+		// Blank, missing or junk turns the check off.
+		indoorHumidityHigh: numOrNull(o.indoor_humidity_high),
+		indoorTempLow: numOrNull(o.indoor_temp_low),
+		sensorSilentHours: numOrNull(o.sensor_silent_hours),
+		maxAlerts: num(o.max_alerts, 3),
+		birdMaxAgeHours: num(o.bird_max_age_hours, 12),
+		rainProbThreshold: num(o.rain_prob_threshold, 40),
+		gasThermsPerFt3: num(o.gas_therms_per_ft3, 0.01037),
+		uiScale: num(o.ui_scale, 1),
 		language: s(o.language),
 		timeFormat: String(o.time_format ?? 'auto'),
-		nws: { enabled: o.nws_alerts ?? true, userAgent: o.nws_user_agent ?? 'day-board-addon' }
+		nws: {
+			enabled: typeof o.nws_alerts === 'boolean' ? o.nws_alerts : true,
+			userAgent: str(o.nws_user_agent, 'day-board-addon')
+		}
 	};
 }

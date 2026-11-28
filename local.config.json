@@ -6,6 +6,10 @@
     "outdoorWeather": "weather.lakewoodnws_kbjc",
     "sun": "sun.sun",
     "indoorTemp": "sensor.kitchen_temperature",
+    "indoorHumidity": null,
+    "outdoorTemp": null,
+    "outdoorHumidity": null,
+    "outdoorWind": null,
     "outdoorAqi": "sensor.airnow_aqi",
     "indoorAqi": "sensor.kitchen_aqi",
     "energyToday": "sensor.energy_today",
@@ -22,6 +26,7 @@
       "sensor.emmie_first_air_quality_monitor_carbon_monoxide",
       "sensor.basement_second_air_quality_monitor_carbon_monoxide"
     ],
+    "smokeSensors": [],
     "radonSensor": "sensor.airthings_wave2_025444_radon_1_day_average",
     "doorSensors": [
       "binary_sensor.0x00158d008bbc7657_contact",
@@ -36,21 +41,26 @@
     "workdaySensor": "binary_sensor.workday_sensor",
     "commutePresence": "person.steven"
   },
+  "places": {},
   "dayparts": {
     "morningStart": "05:30",
     "morningEnd": "09:30",
     "eveningStart": "16:30",
     "eveningEnd": "22:30",
-    "dayShows": "evening"
+    "dayShows": "ambient"
   },
   "prepBufferMin": 15,
   "aqiAlertThreshold": 125,
   "coAlertPpm": 9,
   "radonAlertPciL": 4,
+  "indoorHumidityHigh": 60,
+  "indoorTempLow": 55,
+  "sensorSilentHours": 6,
   "maxAlerts": 3,
   "birdMaxAgeHours": 12,
   "rainProbThreshold": 40,
   "gasThermsPerFt3": 0.01037,
+  "uiScale": 1,
   "language": null,
   "timeFormat": "auto",
   "nws": {

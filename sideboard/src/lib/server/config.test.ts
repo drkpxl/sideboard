@@ -158,16 +158,16 @@ describe('optionsToConfig (add-on options)', () => {
 		nws_alerts: false
 	};
 
-	it('maps flat snake_case to the nested shape with the 1.x defaults', () => {
+	it('maps flat snake_case to the nested shape with the v2 defaults', () => {
 		const raw = optionsToConfig(options);
 		expect(raw.entities?.weather).toBe('weather.test_home');
 		expect(raw.entities?.outdoorWeather).toBeNull();
 		expect(raw.entities?.sun).toBe('sun.sun');
-		expect(raw.dayparts?.dayShows).toBe('evening');
+		expect(raw.dayparts?.dayShows).toBe('ambient');
 		const c = normalizeConfig(raw);
 		expect(c.port).toBe(8091);
 		expect(c.dayparts.morningStart).toBe('06:00');
-		expect(c.dayparts.dayShows).toBe('evening');
+		expect(c.dayparts.dayShows).toBe('ambient');
 		expect(c.entities.leakSensors).toEqual(['binary_sensor.test_leak_garage']);
 		expect(c.entities.smokeSensors).toEqual([]);
 		expect(c.language).toBe('es');
@@ -182,7 +182,7 @@ describe('optionsToConfig (add-on options)', () => {
 		const c = normalizeConfig(optionsToConfig({}));
 		expect(c.port).toBe(8090);
 		expect(c.nws.enabled).toBe(true);
-		expect(c.dayparts.dayShows).toBe('evening');
+		expect(c.dayparts.dayShows).toBe('ambient');
 	});
 });
 

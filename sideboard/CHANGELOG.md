@@ -1,5 +1,22 @@
 # Changelog
 
+## 2.0.0-beta.1
+
+A beta on the `v2` branch, not a release. Nothing here is published to the add-on store yet.
+
+- **Rewritten as a SvelteKit app with a light client.** The server renders every screen, formats every value and chooses the screen and layout. The tablet only paints: it hydrates the server-rendered page, applies updates from one event stream, ticks the clock and countdown every 15 seconds, scales the stage and plays the sounds. The page is never empty, including while loading or after an error. The 1.x viewmodel keys are unchanged.
+- **New: ambient screen.** The daytime screen shows the outside temperature as large as the stage allows, with wind and humidity as supporting values and the next calendar event as one line.
+- **New: Emergency tier.** A water leak, carbon monoxide or smoke covers every screen in red with a slow pulse (one cycle per second or slower), one very large line per emergency and a repeating alarm. A tap silences the sound and leaves the red, and a new emergency sounds again.
+- **New: Act now tier.** Radon, air quality, weather warnings, high indoor humidity, low indoor temperature, an open door at night and sensor problems take the main area of the current screen, up to `max_alerts` lines with a "+N more" line, with one chime per new item. It replaces the 1.x alert band.
+- **New: sensor health.** Every leak, carbon monoxide and smoke sensor is checked for missing, offline (`unavailable` or `unknown`) and silent. Silence applies to numeric sensors only, because a healthy leak sensor reports only on change.
+- **New: place labels.** `sensor_places` maps a sensor to a place, so a line reads "Leak detected: garage" instead of the entity name.
+- **New: `ui_scale` and `/size`.** `ui_scale` (0.6 to 1.4, default 1) multiplies type on the ambient and tier screens. The `/size` page shows the ambient screen at one scale at a time: tap the right half to step up by 0.1 and the left half to step down, then copy the number into `ui_scale`.
+- **New: `/probe`.** Reports the user agent and WebView version, viewport and pixel ratio, secure context, whether audio started without a tap, Wake Lock support and how long the event stream has stayed open.
+- **New: forcing parameters.** `?screen=morning|evening|night|ambient`, `?emergency=demo`, `?actnow=demo` and `?alert=demo`.
+- **New options, all optional:** `indoor_humidity_entity`, `outdoor_temp_entity`, `outdoor_humidity_entity`, `outdoor_wind_entity`, `smoke_sensors`, `sensor_places`, `indoor_humidity_high`, `indoor_temp_low` (in Home Assistant's temperature unit), `sensor_silent_hours` and `ui_scale`. A blank threshold turns its check off. A 1.1.0 options file still loads.
+- **Changed: `day_shows` now accepts `ambient`, and `ambient` is the default for new installs.** An install upgraded from 1.1.0 keeps the `day_shows` value it had saved.
+- **Not in this beta:** the add-on container packaging (`Dockerfile` and `build.yaml`) is not updated for the new app yet, and the `version` in `config.yaml` is unchanged.
+
 ## 1.1.0
 
 - **The alert band now stacks.** Every active alert gets its own line instead of only the most severe one showing. The band trades type size for rows and caps at `max_alerts` (default 3), with a "+N more" line beyond that; the screen below it shrinks to fit rather than clipping. The chime still sounds once per genuinely new alert, not on every redraw.
