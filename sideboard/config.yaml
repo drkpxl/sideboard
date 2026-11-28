@@ -53,7 +53,6 @@ options:
   co_alert_ppm: 9
   radon_alert_pci_l: 4
   indoor_humidity_high: 60
-  indoor_temp_low: 55
   sensor_silent_hours: 6
   max_alerts: 3
   bird_max_age_hours: 12
@@ -114,7 +113,7 @@ schema:
   bird_max_age_hours: int(1,72)
   rain_prob_threshold: int(0,100)
   gas_therms_per_ft3: float
-  ui_scale: float(0.6,1.4)
+  ui_scale: float(0.6,1.4)?
   language: str?
   time_format: list(auto|12|24)
   nws_alerts: bool

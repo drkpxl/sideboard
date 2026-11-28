@@ -111,11 +111,11 @@ export interface Entities {
 	/** `calendar.*` or `todo.*` entity. */
 	binsSource: string | null;
 	nwsAlertEntity: string | null;
-	/** Binary sensors, `on` means leak. */
+	/** Expected to be `binary_sensor` entities: `on` means leak. */
 	leakSensors: string[];
-	/** Numeric sensors in ppm. */
+	/** Numeric ppm sensors, or `binary_sensor` entities (`on` means CO detected). */
 	coSensors: string[];
-	/** New in 2. Binary sensors, `on` means smoke. */
+	/** New in 2. Expected to be `binary_sensor` entities: `on` means smoke. */
 	smokeSensors: string[];
 	radonSensor: string | null;
 	/** Binary sensors, `on` means open. */
@@ -370,7 +370,7 @@ export interface MorningPaint {
 	 * the current server hour. The last bar is "now". What 1.x `barsHtml` computed.
 	 */
 	powerBars: number[];
-	/** Formatted total, the 1.x `fmtTotal` string, e.g. "12.3 kWh". */
+	/** The number only, the 1.x `fmtTotal` string, e.g. "12.3". The unit is painted beside it. */
 	powerTotal: string;
 	/** Ready line such as "NOW 1.2 KW" (localised). Null when there is no live reading. */
 	powerNow: string | null;
@@ -378,7 +378,10 @@ export interface MorningPaint {
 	axisStart: string;
 	/** SVG path data (the `d` attribute) for the commute icon. The server owns the MDI table. Null when no icon. */
 	commuteIconPath: string | null;
-	/** True when an Act now item highlights the temperature tile (1.x `alert.tile === 'temperature'`). */
+	/**
+	 * True when an Act now item highlights the temperature tile (1.x `alert.tile === 'temperature'`):
+	 * a `temp_low` item, or a `weather_warning` whose text matches freeze, frost, cold, winter or heat.
+	 */
 	tempAlerting: boolean;
 	/** True when an Act now item highlights the air quality tile (1.x `alert.tile === 'aqi'`). */
 	aqiAlerting: boolean;
@@ -540,13 +543,15 @@ export interface Layout {
 
 /**
  * What the page load returns for ?emergency=demo, ?actnow=demo and ?alert=demo:
- * demo tiers and their paint, built on the server. The page lays it over the
- * live viewmodel.
+ * demo items and their paint, built on the server. The page lays only the
+ * non-null parts over the live viewmodel, so a demo URL never hides the other,
+ * live tier.
  */
 export interface DemoOverlay {
-	tiers: Tiers;
-	emergency: TierPaint;
-	actNow: ActNowPaint;
+	/** Set only for ?emergency=demo. */
+	emergency: { items: EmergencyItem[]; paint: TierPaint } | null;
+	/** Set only for ?actnow=demo or ?alert=demo. */
+	actNow: { items: ActNowItem[]; paint: ActNowPaint } | null;
 }
 
 // ---------------------------------------------------------------------------

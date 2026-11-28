@@ -70,6 +70,8 @@ interface MetaState {
 	tempUnit: string;
 	language: string | null;
 	nwsPoint: string | null;
+	/** True once HA's config has been applied (or a test pretends it was). */
+	loaded: boolean;
 }
 
 const META_DEFAULTS: MetaState = {
@@ -78,7 +80,8 @@ const META_DEFAULTS: MetaState = {
 	windUnit: 'mph',
 	tempUnit: '°F',
 	language: null,
-	nwsPoint: null
+	nwsPoint: null,
+	loaded: false
 };
 const META: MetaState = { ...META_DEFAULTS };
 
@@ -169,7 +172,8 @@ export function applyStatesPoll(all: HaState[]): void {
 	const tracked = new Set(trackedIds());
 	const next: HaStates = {};
 	for (const e of all) {
-		if (tracked.has(e.entity_id)) next[e.entity_id] = e;
+		// A null or malformed entry in the list is skipped, not fatal.
+		if (e && typeof e.entity_id === 'string' && tracked.has(e.entity_id)) next[e.entity_id] = e;
 	}
 	S.entities = next;
 	S.haOk = true;
@@ -259,6 +263,12 @@ export function applyHaConfig(cfg: HaConfigAnswer): void {
 	if (cfg.latitude && cfg.longitude) {
 		META.nwsPoint = `${cfg.latitude.toFixed(4)},${cfg.longitude.toFixed(4)}`;
 	}
+	META.loaded = true;
+}
+
+/** True once HA's zone, units and language have been fetched. Until then the defaults are in use. */
+export function isMetaLoaded(): boolean {
+	return META.loaded;
 }
 
 /** Reset every piece of state and meta to its starting value (tests). */
@@ -267,7 +277,7 @@ export function resetState(): void {
 	Object.assign(META, META_DEFAULTS);
 }
 
-/** Override meta fields directly (tests). Does not touch the locale. */
+/** Override meta fields directly (tests). Does not touch the locale. Counts as loaded unless `loaded` says otherwise. */
 export function setMetaForTest(m: Partial<MetaState>): void {
-	Object.assign(META, m);
+	Object.assign(META, { loaded: true }, m);
 }

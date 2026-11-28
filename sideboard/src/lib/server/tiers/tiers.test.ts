@@ -635,7 +635,7 @@ describe('both languages', () => {
 		expect(t.actNow.map((i) => i.text)).toEqual([
 			'Sensor de CO no encontrado: upstairs',
 			'Sensor de fugas sin conexión: water meter',
-			'Aviso de inundación hasta 10:15 PM',
+			'Aviso de inundación hasta las 10:15 PM',
 			'Radón elevado: 6.1 pCi/L',
 			'La casa está fría: 49°F',
 			'Humedad alta: 72%',

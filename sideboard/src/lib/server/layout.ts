@@ -42,6 +42,9 @@ const ACT_NOW_XLONG = 46;
 const OVERNIGHT_MAX = 18;
 const OVERNIGHT_LONG_MAX = 38;
 
+/** The 1.x pattern for a weather warning that highlights the temperature tile. */
+const TEMP_WARNING = /freeze|frost|cold|winter|heat/i;
+
 const longest = (texts: string[]): number => texts.reduce((m, t) => Math.max(m, [...t].length), 0);
 
 /** Size classes for the emergency layer: `rows-N` (N capped at 8) plus `long` or `xlong`. */
@@ -62,7 +65,8 @@ export function actNowPaint(
 	maxAlerts: number,
 	moreTpl: string
 ): ActNowPaint {
-	const max = Number.isFinite(maxAlerts) ? Math.max(0, Math.floor(maxAlerts)) : 3;
+	// Below one line, or not a number, is 3 (as 1.x read it): at 0 the hero would show only "+N more".
+	const max = Number.isFinite(maxAlerts) && maxAlerts >= 1 ? Math.floor(maxAlerts) : 3;
 	const shown = items.slice(0, max);
 	const left = items.length - shown.length;
 	const lines = shown.map((i) => ({ id: i.id, text: i.text }));
@@ -126,13 +130,15 @@ function morningPaint(vm: LegacyViewmodel, tiers: Tiers, hour: number, out: numb
 	const m = vm.morning;
 	const sentences = paintSentences();
 	const kinds = new Set(tiers.actNow.map((i) => i.kind));
+	// 1.x highlighted the tile for a freeze, frost, cold, winter or heat warning (`alerts()` in derive.ts).
+	const coldOrHeat = tiers.actNow.some((i) => i.kind === 'weather_warning' && TEMP_WARNING.test(i.text));
 	return {
 		powerBars: barPercents(m.power.hours, hour),
 		powerTotal: fmtTotal(m.power.total),
 		powerNow: m.power.nowKw != null ? `${S.now} ${m.power.nowKw.toFixed(1)} KW` : null,
 		axisStart: fmtHourShort(0, vm.hour12),
 		commuteIconPath: m.commute ? iconPath(m.commute.icon) : null,
-		tempAlerting: kinds.has('temp_low'),
+		tempAlerting: kinds.has('temp_low') || coldOrHeat,
 		aqiAlerting: kinds.has('aqi'),
 		tempOut: deg(out),
 		tempIn: deg(m.temperature.in),

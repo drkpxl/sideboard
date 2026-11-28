@@ -53,7 +53,7 @@ export interface TierStrings {
 }
 
 /** Spanish "la" for the clock text of the hour 1 ("1:42 PM", "1:05"), "las" for every other ("2:10 PM", "13:42"). */
-const laLas = (time: string): string => (Number.parseInt(time, 10) === 1 ? 'la' : 'las');
+export const laLas = (time: string): string => (Number.parseInt(time, 10) === 1 ? 'la' : 'las');
 
 const en: TierStrings = {
 	leakDetected: (place) => `Leak detected: ${place}`,
@@ -91,7 +91,7 @@ const es: TierStrings = {
 	sensorSilent: (label, span, name) => `${label} sin datos desde hace ${span}: ${name}`,
 	hours: (n) => `${n} ${n === 1 ? 'hora' : 'horas'}`,
 	days: (n) => `${n} ${n === 1 ? 'día' : 'días'}`,
-	warningUntil: (event, time) => `${event} hasta ${time}`,
+	warningUntil: (event, time) => `${event} hasta ${laLas(time)} ${time}`,
 	radonHigh: (value) => `Radón elevado: ${value} pCi/L`,
 	tempLow: (value) => `La casa está fría: ${value}`,
 	humidityHigh: (value) => `Humedad alta: ${value}`,

@@ -12,7 +12,7 @@
  *   alert=demo          the 1.x spelling: 1 Act now line
  *   alert=demoN         the 1.x spelling: N Act now lines, 1 to 6
  * `actnow` wins over `alert` when both are present. A tier that was not asked
- * for is empty in the overlay.
+ * for is null in the overlay, and the page leaves that tier live.
  */
 
 import { getConfig } from '#lib/server/config.ts';
@@ -36,6 +36,23 @@ const PLACES = [
 	'attic crawlspace'
 ];
 
+/** The same labels in Spanish, in the same order and of similar lengths. */
+const PLACES_ES = [
+	'garaje',
+	'planta alta',
+	'cuarto de servicio del sótano',
+	'baño de visitas',
+	'cocina',
+	'clóset de la recámara principal',
+	'lavandería',
+	'ático'
+];
+
+/** The demo place labels in the language of the board. */
+function places(): string[] {
+	return String(getLang().locale).toLowerCase().startsWith('es') ? PLACES_ES : PLACES;
+}
+
 const EMERGENCY_KINDS: EmergencyKind[] = ['leak', 'co', 'smoke'];
 
 /** Act now lines in the order they are taken. */
@@ -58,9 +75,10 @@ function parseDemo(value: string | null): { n: number | null } | null {
 const clamp = (n: number, max: number): number => Math.min(Math.max(n, 1), max);
 
 function emergencyItems(t: TierStrings, count: number): EmergencyItem[] {
+	const labels = places();
 	return Array.from({ length: count }, (_, i) => {
 		const kind = EMERGENCY_KINDS[i % EMERGENCY_KINDS.length];
-		const place = PLACES[i % PLACES.length];
+		const place = labels[i % labels.length];
 		const id = `demo:${kind}:${i + 1}`;
 		const text =
 			kind === 'leak'
@@ -73,10 +91,11 @@ function emergencyItems(t: TierStrings, count: number): EmergencyItem[] {
 }
 
 function actNowItems(t: TierStrings, count: number): ActNowItem[] {
+	const labels = places();
 	const clock = getHour12() ? '9:15 PM' : '21:15';
 	return Array.from({ length: count }, (_, i) => {
 		const kind = ACT_NOW_KINDS[i % ACT_NOW_KINDS.length];
-		const place = PLACES[(i + 2) % PLACES.length];
+		const place = labels[(i + 2) % labels.length];
 		const id = `demo:${kind}:${i + 1}`;
 		let text: string;
 		switch (kind) {
@@ -113,7 +132,6 @@ export function demoOverlay(params: URLSearchParams): DemoOverlay | null {
 	if (!emergency && !actNowForm && !alertForm) return null;
 
 	const t = tierStrings(getLang().locale);
-	const emergencyCount = emergency ? clamp(emergency.n ?? 2, DEMO_EMERGENCY_MAX) : 0;
 	// `alert=demo` is one line (1.x); `actnow=demo` is two.
 	const actNowCount = actNowForm
 		? clamp(actNowForm.n ?? 2, DEMO_ACT_NOW_MAX)
@@ -121,10 +139,19 @@ export function demoOverlay(params: URLSearchParams): DemoOverlay | null {
 			? clamp(alertForm.n ?? 1, DEMO_ACT_NOW_MAX)
 			: 0;
 
-	const tiers = { emergency: emergencyItems(t, emergencyCount), actNow: actNowItems(t, actNowCount) };
-	return {
-		tiers,
-		emergency: tierPaint(tiers.emergency),
-		actNow: actNowPaint(tiers.actNow, getConfig().maxAlerts, getClientStrings().moreAlertsTpl)
-	};
+	// Only the tier the URL asked for: the other stays live, so a demo URL never hides a real emergency.
+	let emergencyPart: DemoOverlay['emergency'] = null;
+	if (emergency) {
+		const items = emergencyItems(t, clamp(emergency.n ?? 2, DEMO_EMERGENCY_MAX));
+		emergencyPart = { items, paint: tierPaint(items) };
+	}
+	let actNowPart: DemoOverlay['actNow'] = null;
+	if (actNowCount > 0) {
+		const items = actNowItems(t, actNowCount);
+		actNowPart = {
+			items,
+			paint: actNowPaint(items, getConfig().maxAlerts, getClientStrings().moreAlertsTpl)
+		};
+	}
+	return { emergency: emergencyPart, actNow: actNowPart };
 }

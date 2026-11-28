@@ -41,6 +41,21 @@ function num(v: unknown, fallback: number): number {
 	return numOrNull(v) ?? fallback;
 }
 
+/**
+ * A day part time: a string `H:MM` or `HH:MM` with hour 0 to 23 and minute 0 to 59, or exactly `24:00`
+ * (end of the day, valid in 1.x), else `fallback`.
+ * A number, a blank string or a time that does not exist (`25:99`) would otherwise break every
+ * comparison, so it is the default for that key instead.
+ */
+export function dayPartTime(v: unknown, fallback: string): string {
+	if (typeof v !== 'string') return fallback;
+	const m = /^(\d{1,2}):(\d{2})$/.exec(v);
+	if (!m) return fallback;
+	const h = Number(m[1]);
+	const mi = Number(m[2]);
+	return (h <= 23 && mi <= 59) || (h === 24 && mi === 0) ? v : fallback;
+}
+
 function str(v: unknown, fallback: string): string {
 	return typeof v === 'string' ? v : fallback;
 }
@@ -96,10 +111,10 @@ export function optionsToConfig(o: AddonOptions): RawConfig {
 		},
 		places: places(o.sensor_places),
 		dayparts: {
-			morningStart: str(o.morning_start, '05:30'),
-			morningEnd: str(o.morning_end, '09:30'),
-			eveningStart: str(o.evening_start, '16:30'),
-			eveningEnd: str(o.evening_end, '22:30'),
+			morningStart: dayPartTime(o.morning_start, '05:30'),
+			morningEnd: dayPartTime(o.morning_end, '09:30'),
+			eveningStart: dayPartTime(o.evening_start, '16:30'),
+			eveningEnd: dayPartTime(o.evening_end, '22:30'),
 			// An options file saved by 1.1.0 always carries day_shows, so an upgrade keeps it.
 			// Missing or unknown: the v2 default, ambient (D6).
 			dayShows: (SCREENS.includes(dayShows) ? dayShows : 'ambient') as Screen

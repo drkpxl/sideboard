@@ -7,7 +7,7 @@
  * round of EVERY poller has settled, fulfilled or rejected.
  */
 
-import { nowMs } from '#lib/server/clock.ts';
+import { logClockMode, nowMs } from '#lib/server/clock.ts';
 import { getConfig, loadConfig } from '#lib/server/config.ts';
 import { hourlyDeltas, numeric, warningWorthy } from '#lib/server/derive.ts';
 import { ha, haConfigured, initHa } from '#lib/server/ha.ts';
@@ -19,7 +19,9 @@ import {
 	applyStatesPoll,
 	ent,
 	getHaMeta,
+	isMetaLoaded,
 	recordStatesFailure,
+	type BinsEvent,
 	type CalEvent,
 	type HaConfigAnswer
 } from '#lib/server/state.ts';
@@ -29,12 +31,19 @@ import type { HaState } from '#lib/types.ts';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export async function pollStates(): Promise<void> {
+	// HA may not have been up at start: until its zone and units are known, ask again before each poll.
+	if (!isMetaLoaded() && haConfigured()) await fetchHaMeta();
 	let all: HaState[];
 	try {
 		all = await ha('/api/states');
 	} catch (err) {
 		recordStatesFailure();
 		throw err;
+	}
+	// A 200 that is not a list counts as a failed poll, so `ha_offline` can still trip.
+	if (!Array.isArray(all)) {
+		recordStatesFailure();
+		throw new Error('HA /api/states -> answer is not a list');
 	}
 	applyStatesPoll(all);
 }
@@ -76,8 +85,12 @@ export async function pollCalendar(): Promise<void> {
 
 export async function pollBins(): Promise<void> {
 	const src = getConfig().entities.binsSource;
-	S.binsEvents = [];
-	if (!src) return;
+	if (!src) {
+		S.binsEvents = [];
+		return;
+	}
+	// Built aside: a network blip must not wipe the line shown until the next good poll.
+	const events: BinsEvent[] = [];
 	const mid = localMidnight();
 	const horizon = addDays(mid, 2);
 	const classify = (t: string): string | null => {
@@ -96,7 +109,7 @@ export async function pollBins(): Promise<void> {
 			for (const e of evts) {
 				const n = normEvent(e);
 				const kind = classify(n.summary);
-				if (kind) S.binsEvents.push({ when: n.start.toISOString(), kind });
+				if (kind) events.push({ when: n.start.toISOString(), kind });
 			}
 		} else if (src.startsWith('todo.')) {
 			const resp = await ha(`/api/services/todo/get_items?return_response`, {
@@ -109,12 +122,14 @@ export async function pollBins(): Promise<void> {
 				const due = it.due;
 				if (!kind || !due) continue;
 				const when = due.length <= 10 ? new Date(`${due}T00:00:00${zoneOffset()}`) : new Date(due);
-				if (when >= mid && when < horizon) S.binsEvents.push({ when: when.toISOString(), kind });
+				if (when >= mid && when < horizon) events.push({ when: when.toISOString(), kind });
 			}
 		}
+		S.binsEvents = events;
 	} catch (err) {
 		// Bins source not set up yet: footer simply stays hidden.
 		if (!/-> 404|-> 400|-> 500/.test(String((err as Error).message))) throw err;
+		S.binsEvents = [];
 	}
 }
 
@@ -245,7 +260,11 @@ const runtime: Runtime = {
 const lastLogged = new Map<string, string>();
 
 function loop(fn: () => Promise<void>, ms: number, name: string): Promise<void> {
+	// A run that outlasts its interval (HA hanging) must not be joined by a second one.
+	let running = false;
 	const run = async () => {
+		if (running) return;
+		running = true;
 		try {
 			await fn();
 			S.lastError = null;
@@ -262,6 +281,8 @@ function loop(fn: () => Promise<void>, ms: number, name: string): Promise<void> 
 			broadcast();
 		} catch (err) {
 			console.error('broadcast failed:', (err as Error).message);
+		} finally {
+			running = false;
 		}
 	};
 	const first = run();
@@ -272,17 +293,28 @@ function loop(fn: () => Promise<void>, ms: number, name: string): Promise<void> 
 	return first;
 }
 
-/** Fetch HA's config (zone, units, language, NWS point). Failure is logged, not fatal. */
+/** The last meta failure that was logged, so a dead HA logs one line, not one per poll. */
+let lastMetaFailure: string | null = null;
+
+/**
+ * Fetch HA's config (zone, units, language, NWS point). Failure is logged once per
+ * distinct message, not fatal; `pollStates` tries again until it has worked.
+ */
 export async function fetchHaMeta(): Promise<void> {
 	try {
 		const cfg: HaConfigAnswer = await ha('/api/config');
 		applyHaConfig(cfg);
+		lastMetaFailure = null;
 		const m = getHaMeta();
 		console.log(
 			`HA ok: tz=${m.tz} locale=${getLocale()} hour12=${getHour12()} metric=${m.isMetric} point=${m.nwsPoint}`
 		);
 	} catch (err) {
-		console.error('Could not reach HA at startup:', (err as Error).message);
+		const msg = (err as Error).message;
+		if (lastMetaFailure !== msg) {
+			console.error('Could not reach HA at startup:', msg);
+			lastMetaFailure = msg;
+		}
 	}
 }
 
@@ -322,6 +354,7 @@ export function startBackend(): Promise<void> {
 	if (g[KEY] && g[KEY] !== runtime) g[KEY]!.stop();
 	g[KEY] = runtime;
 	if (runtime.starting) return runtime.starting;
+	logClockMode();
 	loadConfig();
 	resolveLocale(null);
 	initHa();

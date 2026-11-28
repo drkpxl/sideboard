@@ -1,5 +1,5 @@
 import type { RequestHandler } from './$types';
-import { addClient } from '#lib/server/sse.ts';
+import { addClient, MAX_BACKLOG_FRAMES } from '#lib/server/sse.ts';
 
 /**
  * Server-sent events: the current viewmodel on connect, then one frame after
@@ -13,13 +13,23 @@ export const GET: RequestHandler = ({ request }) => {
 
 	const stream = new ReadableStream<Uint8Array>({
 		start(controller) {
+			const end = () => {
+				if (closed) return;
+				closed = true;
+				controller.close();
+			};
 			remove = addClient({
-				write: (frame) => controller.enqueue(enc.encode(frame)),
-				close: () => {
-					if (closed) return;
-					closed = true;
-					controller.close();
-				}
+				write: (frame) => {
+					if (closed) throw new Error('stream closed');
+					// A client that stopped reading but keeps the socket open: stop queueing for it.
+					const room = controller.desiredSize;
+					if (room !== null && room < -MAX_BACKLOG_FRAMES) {
+						end();
+						throw new Error('stream backlog');
+					}
+					controller.enqueue(enc.encode(frame));
+				},
+				close: end
 			});
 			// Belt and braces: the abort signal also means the client is gone.
 			request.signal.addEventListener(

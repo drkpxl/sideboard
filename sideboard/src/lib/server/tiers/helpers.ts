@@ -38,7 +38,8 @@ export function hhmmToMin(s: unknown, fallback: number): number {
 	if (!m) return fallback;
 	const h = Number(m[1]);
 	const mi = Number(m[2]);
-	if (h > 24 || mi > 59) return fallback;
+	// Hour 24 only as exactly 24:00, the end of the day.
+	if (h > 24 || mi > 59 || (h === 24 && mi !== 0)) return fallback;
 	return h * 60 + mi;
 }
 
@@ -82,4 +83,28 @@ export function clockText(d: Date, tz: string, hour12: boolean): string | null {
 export function inRange(t: number, start: number, end: number): boolean {
 	if (start === end) return false;
 	return start < end ? t >= start && t < end : t >= start || t < end;
+}
+
+/** Which part of the day a minute-of-day falls in. `day` is the gap between morning and evening. */
+export type DayPartName = 'morning' | 'evening' | 'day' | 'night';
+
+/**
+ * The one day part rule, wrap-aware (a part may run past midnight, and an end of `24:00` is the end
+ * of the day, minute 1440): used by the
+ * `screen` key and by the night rule of the tiers, so they cannot disagree.
+ * Bounds that do not parse fall back to the defaults.
+ */
+export function dayPartOf(
+	t: number,
+	dp: { morningStart?: unknown; morningEnd?: unknown; eveningStart?: unknown; eveningEnd?: unknown }
+): DayPartName {
+	const morningStart = hhmmToMin(dp.morningStart, 5 * 60 + 30);
+	const morningEnd = hhmmToMin(dp.morningEnd, 9 * 60 + 30);
+	const eveningStart = hhmmToMin(dp.eveningStart, 16 * 60 + 30);
+	const eveningEnd = hhmmToMin(dp.eveningEnd, 22 * 60 + 30);
+	if (inRange(t, morningStart, morningEnd)) return 'morning';
+	if (inRange(t, eveningStart, eveningEnd)) return 'evening';
+	// The gap is never wrapped: with overlapping parts it must not reach into the night.
+	if (t >= morningEnd && t < eveningStart) return 'day';
+	return 'night';
 }

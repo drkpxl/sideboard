@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { GET as getStream } from '../../routes/api/stream/+server.ts';
 import { GET as getViewmodel } from '../../routes/api/viewmodel/+server.ts';
 import { load } from '../../routes/+layout.server.ts';
-import { clientCount, closeAll } from '#lib/server/sse.ts';
+import { MAX_BACKLOG_FRAMES, MAX_CLIENTS, broadcast, clientCount, closeAll } from '#lib/server/sse.ts';
 import { S } from '#lib/server/state.ts';
 import { setup, teardown } from '#lib/server/test-helpers.ts';
 import { refreshViewmodel } from '#lib/server/viewmodel.ts';
@@ -85,5 +85,54 @@ describe('+layout.server load', () => {
 			expect.arrayContaining(['tz', 'strings', 'morning', 'evening', 'night', 'ambient', 'tiers', 'screen', 'layout'])
 		);
 		expect(data.vm.screen).toBe('ambient');
+	});
+});
+
+describe('R11 S2: a client that stops reading is dropped', () => {
+	it('closes the stream and drops the sink once the backlog passes the bound', async () => {
+		const res = await getStream(event());
+		expect(clientCount()).toBe(1);
+		// Never read: every broadcast queues one more frame.
+		for (let i = 0; i < MAX_BACKLOG_FRAMES; i++) broadcast();
+		expect(clientCount()).toBe(1); // within the bound
+		for (let i = 0; i < 4; i++) broadcast();
+		expect(clientCount()).toBe(0);
+		// The stream ends after the queued frames: bounded, not growing.
+		const reader = res.body!.getReader();
+		let frames = 0;
+		for (;;) {
+			const r = await reader.read();
+			if (r.done) break;
+			frames++;
+		}
+		expect(frames).toBeGreaterThan(0);
+		expect(frames).toBeLessThanOrEqual(MAX_BACKLOG_FRAMES + 3);
+		// More broadcasts add nothing.
+		broadcast();
+		expect(clientCount()).toBe(0);
+	});
+
+	it('keeps a client that reads', async () => {
+		const res = await getStream(event());
+		const reader = res.body!.getReader();
+		await reader.read();
+		for (let i = 0; i < 30; i++) {
+			broadcast();
+			await reader.read();
+		}
+		expect(clientCount()).toBe(1);
+		await reader.cancel();
+		expect(clientCount()).toBe(0);
+	});
+
+	it('the 21st stream closes the oldest one', async () => {
+		const streams = [];
+		for (let i = 0; i < MAX_CLIENTS + 1; i++) streams.push(await getStream(event()));
+		expect(clientCount()).toBe(MAX_CLIENTS);
+		const oldest = streams[0].body!.getReader();
+		await oldest.read(); // its first frame
+		expect((await oldest.read()).done).toBe(true);
+		const newest = streams[MAX_CLIENTS].body!.getReader();
+		expect((await newest.read()).done).toBe(false);
 	});
 });

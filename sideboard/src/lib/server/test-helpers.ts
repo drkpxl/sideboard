@@ -4,7 +4,7 @@
  */
 
 import fs from 'node:fs';
-import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { setConfig, normalizeConfig } from '#lib/server/config.ts';
 import { resetHa } from '#lib/server/ha.ts';
 import { resetLocale, resolveLocale } from '#lib/server/i18n.ts';
@@ -20,7 +20,7 @@ import type { Config, HaState, RawConfig } from '#lib/types.ts';
 
 export function fixtureConfig(): RawConfig {
 	return JSON.parse(
-		fs.readFileSync(path.join(process.cwd(), 'test/fixtures/config.json'), 'utf8')
+		fs.readFileSync(fileURLToPath(new URL('../../../test/fixtures/config.json', import.meta.url)), 'utf8')
 	) as RawConfig;
 }
 
@@ -59,13 +59,14 @@ export function setup(opts: SetupOptions = {}): Config {
 		tempUnit: opts.metric ? '°C' : '°F'
 	});
 	resolveLocale(opts.haLanguage ?? null);
+	// Whatever the developer's shell exports, a unit test must never reach a real Home Assistant.
+	for (const name of ['SUPERVISOR_TOKEN', 'HASSIO_TOKEN', 'APP_TOKEN']) delete process.env[name];
 	if (opts.haConfigured === false) {
 		delete process.env.HA_LL_ACCESS_TOKEN;
 		delete process.env.HA_URL;
 	} else {
-		// Keep a token and URL a test already chose.
-		process.env.HA_LL_ACCESS_TOKEN ||= 'test-token';
-		process.env.HA_URL ||= 'http://127.0.0.1:9';
+		process.env.HA_LL_ACCESS_TOKEN = 'test-token';
+		process.env.HA_URL = 'http://127.0.0.1:9';
 	}
 	resetHa();
 	if (opts.now) process.env.SIDEBOARD_NOW = opts.now;

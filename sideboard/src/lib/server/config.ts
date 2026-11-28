@@ -3,7 +3,7 @@
  *
  * Sources, first one found wins:
  *  1. `/data/options.json` (add-on, flat snake_case, through `optionsToConfig`)
- *  2. the file named by `SIDEBOARD_CONFIG`
+ *  2. the file named by `SIDEBOARD_CONFIG` (when set but unloadable: defaults, never step 3)
  *  3. `local.config.json` in the current directory or its parent
  *
  * With none of them the server still boots on defaults: a page must never be
@@ -12,7 +12,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { optionsToConfig } from '#lib/server/options.ts';
+import { dayPartTime, optionsToConfig } from '#lib/server/options.ts';
 import type {
 	AddonOptions,
 	Config,
@@ -98,16 +98,17 @@ export function normalizeConfig(raw: RawConfig): Config {
 	}
 	const tf = String(c.timeFormat ?? 'auto');
 	const nws = c.nws && typeof c.nws === 'object' ? c.nws : {};
+	const maxAlerts = num(c.maxAlerts, 3);
 	return {
 		port: num(c.port, 8090),
 		haUrl: typeof c.haUrl === 'string' && c.haUrl !== '' ? c.haUrl : null,
 		entities: normalizeEntities(c.entities),
 		places,
 		dayparts: {
-			morningStart: dp.morningStart ?? '05:30',
-			morningEnd: dp.morningEnd ?? '09:30',
-			eveningStart: dp.eveningStart ?? '16:30',
-			eveningEnd: dp.eveningEnd ?? '22:30',
+			morningStart: dayPartTime(dp.morningStart, '05:30'),
+			morningEnd: dayPartTime(dp.morningEnd, '09:30'),
+			eveningStart: dayPartTime(dp.eveningStart, '16:30'),
+			eveningEnd: dayPartTime(dp.eveningEnd, '22:30'),
 			dayShows
 		},
 		prepBufferMin: num(c.prepBufferMin, 15),
@@ -117,7 +118,8 @@ export function normalizeConfig(raw: RawConfig): Config {
 		indoorHumidityHigh: numOrNull(c.indoorHumidityHigh),
 		indoorTempLow: numOrNull(c.indoorTempLow),
 		sensorSilentHours: numOrNull(c.sensorSilentHours),
-		maxAlerts: num(c.maxAlerts, 3),
+		// 1.x read 0 as 3: below one line nothing would show.
+		maxAlerts: maxAlerts >= 1 ? maxAlerts : 3,
 		birdMaxAgeHours: num(c.birdMaxAgeHours, 12),
 		rainProbThreshold: num(c.rainProbThreshold, 40),
 		gasThermsPerFt3: num(c.gasThermsPerFt3, 0.01037),
@@ -169,7 +171,12 @@ export function loadConfigFrom(sources: ConfigSources = {}): Config {
 		try {
 			return normalizeConfig(readJson(configPath) as RawConfig);
 		} catch (err) {
-			console.error(`Could not read SIDEBOARD_CONFIG ${configPath}: ${(err as Error).message}`);
+			// A named file that cannot be loaded must not fall through to `local.config.json`:
+			// on a developer machine that file points at the real Home Assistant.
+			console.error(
+				`SIDEBOARD_CONFIG ${configPath} could not be loaded (${(err as Error).message}): booting on defaults, local.config.json is not used`
+			);
+			return normalizeConfig({});
 		}
 	}
 	for (const dir of dirs) {

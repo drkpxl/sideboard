@@ -37,14 +37,10 @@ import {
 	getStates,
 	getTz
 } from '#lib/server/state.ts';
+import { dayPartOf } from '#lib/server/tiers/helpers.ts';
 import { computeTiers, offlineOnlyTiers } from '#lib/server/tiers/index.ts';
 import { addDays, fmtClock, zonedParts } from '#lib/server/time.ts';
 import type { Ambient, Layout, LegacyViewmodel, Screen, Tiers, Viewmodel } from '#lib/types.ts';
-
-function hhmmToMin(s: string): number {
-	const [h, m] = s.split(':').map(Number);
-	return h * 60 + m;
-}
 
 /**
  * The screen to show now: the 1.x client `daypart()` moved to the server.
@@ -54,11 +50,8 @@ function hhmmToMin(s: string): number {
 export function screen(): Screen {
 	const dp = getConfig().dayparts;
 	const { h, mi } = zonedParts(now());
-	const t = h * 60 + mi;
-	if (t >= hhmmToMin(dp.morningStart) && t < hhmmToMin(dp.morningEnd)) return 'morning';
-	if (t >= hhmmToMin(dp.eveningStart) && t < hhmmToMin(dp.eveningEnd)) return 'evening';
-	if (t >= hhmmToMin(dp.morningEnd) && t < hhmmToMin(dp.eveningStart)) return dp.dayShows;
-	return 'night';
+	const part = dayPartOf(h * 60 + mi, dp);
+	return part === 'day' ? dp.dayShows : part;
 }
 
 const round = (v: number | null): number | null => (v !== null ? Math.round(v) : null);

@@ -46,7 +46,7 @@ const FALLBACK = 'map-marker';
 /** The `d` attribute for an icon name (with or without the `mdi:` prefix). A missing or unknown name gives the map pin, as in 1.x. */
 export function iconPath(name: string | null | undefined): string {
 	const key = String(name ?? '').replace(/^mdi:/, '');
-	return MDI[key] ?? MDI[FALLBACK];
+	return Object.hasOwn(MDI, key) ? MDI[key] : MDI[FALLBACK];
 }
 
 /** Names the table knows (tests). */

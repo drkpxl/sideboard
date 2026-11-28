@@ -15,6 +15,16 @@ export interface SseSink {
 
 const KEEPALIVE_MS = 30000;
 
+/** At most this many streams at once: a new one past the cap closes the oldest. */
+export const MAX_CLIENTS = 20;
+
+/**
+ * A stream that has this many frames queued unread, beyond the one in flight, is a client that
+ * stopped reading with the socket still open: it is closed and dropped. Compared with the
+ * stream's `desiredSize` (default strategy: one chunk of room, so `-4` is five frames waiting).
+ */
+export const MAX_BACKLOG_FRAMES = 4;
+
 const clients = new Set<SseSink>();
 let keepaliveTimer: ReturnType<typeof setInterval> | null = null;
 
@@ -30,8 +40,10 @@ function send(frame: string): void {
 	for (const sink of [...clients]) {
 		try {
 			sink.write(frame);
-		} catch {
+		} catch (err) {
 			drop(sink);
+			// A client that went away, or one that stopped reading (see MAX_BACKLOG_FRAMES).
+			console.log(`sse: dropped a client (${(err as Error).message}), ${clients.size} left`);
 		}
 	}
 }
@@ -45,6 +57,17 @@ export function dataFrame(json: string): string {
  * Returns the function that removes it: call it when the connection closes.
  */
 export function addClient(sink: SseSink): () => void {
+	// Cap the hub: the oldest stream makes room for the new one.
+	while (clients.size >= MAX_CLIENTS) {
+		const oldest = clients.values().next().value as SseSink;
+		try {
+			oldest.close();
+		} catch {
+			/* already closed */
+		}
+		drop(oldest);
+		console.log(`sse: ${MAX_CLIENTS} clients already connected, closed the oldest`);
+	}
 	clients.add(sink);
 	if (!keepaliveTimer) {
 		keepaliveTimer = setInterval(() => send(': keepalive\n\n'), KEEPALIVE_MS);

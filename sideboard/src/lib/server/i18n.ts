@@ -148,14 +148,25 @@ export function resolveLocale(
 ): void {
 	const requested = (cfg.language || haLanguage || 'en').toLowerCase();
 	const short = requested.split(/[-_]/)[0];
-	L = LANG[requested] || LANG[short] || LANG.en;
+	const own = (k: string): Lang | undefined => (Object.hasOwn(LANG, k) ? LANG[k] : undefined);
+	L = own(requested) || own(short) || LANG.en;
 	// Use the full tag for date formatting even when we lack a string table
-	// for it: day and month names still come out right via Intl.
+	// for it: day and month names still come out right via Intl. A tag Intl
+	// rejects (`en-`, `-`, `1-2`) falls back to the table's own locale.
 	LOCALE = requested.includes('-') ? requested : L.locale || 'en-US';
+	try {
+		Intl.getCanonicalLocales(LOCALE);
+	} catch {
+		LOCALE = L.locale || 'en-US';
+	}
 	if (cfg.timeFormat === '12') HOUR12 = true;
 	else if (cfg.timeFormat === '24') HOUR12 = false;
 	else {
-		HOUR12 = new Intl.DateTimeFormat(LOCALE, { hour: 'numeric' }).resolvedOptions().hour12 ?? true;
+		try {
+			HOUR12 = new Intl.DateTimeFormat(LOCALE, { hour: 'numeric' }).resolvedOptions().hour12 ?? true;
+		} catch {
+			HOUR12 = true;
+		}
 	}
 	CLIENT_STRINGS = Object.fromEntries(
 		Object.entries(L).filter(([, v]) => typeof v === 'string')

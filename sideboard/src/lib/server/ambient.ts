@@ -48,7 +48,9 @@ export function nextEvent(): AmbientNext | null {
 	const today = upcoming(getCalToday());
 	const ev = today ?? upcoming(getCalTomorrow());
 	if (!ev) return null;
-	const line = `${clockWithMeridiem(ev.start)} · ${ev.summary}`;
+	// An event with no name paints the clock alone, with no trailing separator.
+	const name = ev.summary.trim();
+	const line = name ? `${clockWithMeridiem(ev.start)} · ${name}` : clockWithMeridiem(ev.start);
 	return {
 		text: today ? line : `${paintStrings().tomorrowWord} ${line}`,
 		start: ev.start.toISOString(),

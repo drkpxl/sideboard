@@ -399,11 +399,33 @@ describe('config.yaml', () => {
 		return seen;
 	}
 
-	it('has the same keys under options and schema', () => {
+	/** The schema type of a key (the text after `key:` on its line), or null when it is a block. */
+	function schemaType(key: string): string | null {
+		const m = new RegExp(`^ {2}${key}:[ ]*(\\S.*)$`, 'm').exec(yaml.slice(yaml.indexOf('\nschema:')));
+		return m ? m[1].trim() : null;
+	}
+
+	it('has every option in the schema, and a schema key without a default only when it is optional', () => {
 		const options = keysOf('options');
 		const schema = keysOf('schema');
 		expect(options.length).toBeGreaterThan(40);
-		expect([...options].sort()).toEqual([...schema].sort());
+		// Every default has a schema entry.
+		expect(options.filter((k) => !schema.includes(k))).toEqual([]);
+		// A key may be schema-only when its schema type ends in `?`.
+		const schemaOnly = schema.filter((k) => !options.includes(k));
+		expect(schemaOnly).toContain('indoor_temp_low');
+		for (const k of schemaOnly) expect(schemaType(k)?.endsWith('?')).toBe(true);
+	});
+
+	it('R11 S15: indoor_temp_low has no default, so the check is off until the owner sets it', () => {
+		expect(keysOf('options')).not.toContain('indoor_temp_low');
+		expect(keysOf('schema')).toContain('indoor_temp_low');
+		expect(schemaType('indoor_temp_low')).toBe('float?');
+		expect(optionsToConfig({} as AddonOptions).indoorTempLow).toBeNull();
+	});
+
+	it('R11 S15: ui_scale is optional in the schema', () => {
+		expect(schemaType('ui_scale')).toBe('float(0.6,1.4)?');
 	});
 
 	it('has no duplicate keys', () => {
@@ -423,7 +445,6 @@ describe('config.yaml', () => {
 		const line = (re: string) => expect(yaml).toMatch(new RegExp(`^${re}$`, 'm'));
 		line('  day_shows: ambient');
 		line('  indoor_humidity_high: 60');
-		line('  indoor_temp_low: 55');
 		line('  sensor_silent_hours: 6');
 		line('  ui_scale: 1');
 		line('  smoke_sensors: \\[\\]');
@@ -431,7 +452,7 @@ describe('config.yaml', () => {
 		line('  indoor_humidity_high: int\\(0,100\\)\\?');
 		line('  indoor_temp_low: float\\?');
 		line('  sensor_silent_hours: int\\(1,720\\)\\?');
-		line('  ui_scale: float\\(0\\.6,1\\.4\\)');
+		line('  ui_scale: float\\(0\\.6,1\\.4\\)\\?');
 		line('  day_shows: list\\(morning\\|evening\\|night\\|ambient\\)');
 		expect(yaml).toMatch(/^ {2}sensor_places:\n {4}- entity: str\n {6}place: str$/m);
 		expect(yaml).toMatch(/^ {2}smoke_sensors:\n {4}- str$/m);

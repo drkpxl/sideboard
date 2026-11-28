@@ -11,8 +11,7 @@ import {
 	clockText,
 	cleanName,
 	finite,
-	hhmmToMin,
-	inRange,
+	dayPartOf,
 	numeric,
 	zonedHourMinute
 } from './helpers.ts';
@@ -225,7 +224,8 @@ function sensorHealthItems(ctx: Ctx): ActNowItem[] {
 			continue;
 		}
 		// Binary sensors are exempt: a healthy one reports only on change.
-		if (binary || silentHours === null || silentHours <= 0 || !Number.isFinite(nowMs)) continue;
+		// While Home Assistant is silent the states are frozen and `now` is not: every sensor would look silent.
+		if (ctx.haOffline || binary || silentHours === null || silentHours <= 0 || !Number.isFinite(nowMs)) continue;
 		const newest = newestReport(s);
 		if (newest === null) continue;
 		const age = nowMs - newest;
@@ -421,15 +421,7 @@ function isNight(ctx: Ctx): boolean {
 	if (!hm) return false;
 	const t = hm.h * 60 + hm.mi;
 	const dp: Partial<DayPartsConfig> = ctx.config.dayparts ?? {};
-	const morningStart = hhmmToMin(dp.morningStart, 5 * 60 + 30);
-	const morningEnd = hhmmToMin(dp.morningEnd, 9 * 60 + 30);
-	const eveningStart = hhmmToMin(dp.eveningStart, 16 * 60 + 30);
-	const eveningEnd = hhmmToMin(dp.eveningEnd, 22 * 60 + 30);
-	return !(
-		inRange(t, morningStart, morningEnd) ||
-		inRange(t, eveningStart, eveningEnd) ||
-		inRange(t, morningEnd, eveningStart)
-	);
+	return dayPartOf(t, dp) === 'night';
 }
 
 function doorItems(ctx: Ctx): ActNowItem[] {

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { addClient, broadcast, clientCount, closeAll, dataFrame } from '#lib/server/sse.ts';
+import { MAX_CLIENTS, addClient, broadcast, clientCount, closeAll, dataFrame } from '#lib/server/sse.ts';
 import { S } from '#lib/server/state.ts';
 import { setup, teardown } from '#lib/server/test-helpers.ts';
 import { getViewmodelJson } from '#lib/server/viewmodel.ts';
@@ -90,5 +90,36 @@ describe('sse hub', () => {
 		expect(b.closedCount()).toBe(1);
 		expect(clientCount()).toBe(0);
 		expect(vi.getTimerCount()).toBe(0);
+	});
+});
+
+describe('R11 S2: the hub is capped at 20 clients', () => {
+	it('a 21st connection closes the oldest and keeps the count at 20', () => {
+		const sinks = Array.from({ length: MAX_CLIENTS + 1 }, () => sink());
+		expect(MAX_CLIENTS).toBe(20);
+		sinks.slice(0, MAX_CLIENTS).forEach((k) => addClient(k.s));
+		expect(clientCount()).toBe(20);
+		expect(sinks.slice(0, MAX_CLIENTS).map((k) => k.closedCount())).toEqual(Array(20).fill(0));
+		addClient(sinks[20].s);
+		expect(clientCount()).toBe(20);
+		expect(sinks[0].closedCount()).toBe(1);
+		expect(sinks[1].closedCount()).toBe(0);
+		// The closed one gets no more frames; the new one does.
+		broadcast();
+		expect(sinks[0].frames).toHaveLength(1);
+		expect(sinks[20].frames).toHaveLength(2);
+	});
+
+	it('22 connections in a row leave the 20 newest', () => {
+		const sinks = Array.from({ length: 22 }, () => sink());
+		sinks.forEach((k) => addClient(k.s));
+		expect(clientCount()).toBe(20);
+		expect(sinks.map((k) => k.closedCount())).toEqual([...Array(2).fill(1), ...Array(20).fill(0)]);
+	});
+
+	it('a sink whose close throws is still dropped to make room', () => {
+		addClient({ write: () => {}, close: () => { throw new Error('already closed'); } });
+		for (let i = 0; i < MAX_CLIENTS; i++) addClient(sink().s);
+		expect(clientCount()).toBe(20);
 	});
 });

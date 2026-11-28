@@ -7,6 +7,7 @@
  */
 
 import { getLang, type Lang } from '#lib/server/i18n.ts';
+import { laLas } from '#lib/server/tiers/strings.ts';
 
 export interface PaintStrings {
 	/** Ambient screen label over the wind value. */
@@ -112,7 +113,7 @@ export const PAINT_SENTENCES: { en: PaintSentences; es: PaintSentences } = {
 		adviceHot: (hi) => `Hará calor, llegando a ${hi}°.`,
 		adviceWarm: (t) => `Sin chamarra: ${t}° afuera.`,
 		umbrellaNow: () => 'Paraguas: está lloviendo.',
-		umbrellaFrom: (h) => `Paraguas también, lluvia desde las ${h}.`,
+		umbrellaFrom: (h) => `Paraguas también, lluvia desde ${laLas(h)} ${h}.`,
 		umbrellaLikely: () => 'Paraguas también: probable lluvia.',
 		binsTonight: (kinds) => `Sacar esta noche: ${kinds}`,
 		binsGoOut: () => 'La basura sale esta noche.',
@@ -121,7 +122,7 @@ export const PAINT_SENTENCES: { en: PaintSentences; es: PaintSentences } = {
 		nightStorms: 'Tormentas',
 		nightRain: 'Lluvia',
 		nightSnow: 'Nieve',
-		nightUntil: (verb, h) => `${verb} hasta las ${h}`,
+		nightUntil: (verb, h) => `${verb} hasta ${laLas(h)} ${h}`,
 		nightLater: (verb) => `${verb} más tarde`,
 		nightWindy: (g) => `Viento, ráfagas de ${g}`
 	}

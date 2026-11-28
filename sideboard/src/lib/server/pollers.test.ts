@@ -199,6 +199,7 @@ describe('pollers: same requests as 1.x', () => {
 
 	it('pollBins reads a todo list through the service call', async () => {
 		setup({ now: '2026-03-11T19:00:00Z', config: { entities: { binsSource: 'todo.test_bins' } } });
+		env({ HA_LL_ACCESS_TOKEN: 'test-token', HA_URL: 'http://ha.test:8123' }); // setup() pins the dummy URL
 		const calls = fakeFetch(() => ({
 			service_response: {
 				'todo.test_bins': {
@@ -413,6 +414,37 @@ describe('startPolling and readiness', () => {
 		expect(S.lastError).toMatch(/-> /);
 		const lines = err.mock.calls.map((c) => c.join(' '));
 		expect(lines.some((l) => /states HA \/api\/states -> 502/.test(l))).toBe(true);
+	});
+
+	it('a states run that outlasts the interval is not joined by a second one', async () => {
+		vi.useFakeTimers();
+		try {
+			let statesCalls = 0;
+			vi.stubGlobal(
+				'fetch',
+				vi.fn(async (input: string) => {
+					const url = String(input);
+					if (url.endsWith('/api/states')) {
+						statesCalls++;
+						// Home Assistant hangs for 50 seconds: more than two intervals of 20 seconds.
+						await new Promise((r) => setTimeout(r, 50_000));
+					}
+					return new Response(JSON.stringify(router(url, {} as Call)), { status: 200 });
+				})
+			);
+			void startPolling();
+			await vi.advanceTimersByTimeAsync(0);
+			expect(statesCalls).toBe(1);
+			await vi.advanceTimersByTimeAsync(45_000); // ticks at 20 s and 40 s, run 1 still going
+			expect(statesCalls).toBe(1);
+			await vi.advanceTimersByTimeAsync(10_000); // 55 s: run 1 finished at 50 s
+			expect(statesCalls).toBe(1);
+			await vi.advanceTimersByTimeAsync(10_000); // 65 s: the tick at 60 s starts a new run
+			expect(statesCalls).toBe(2);
+		} finally {
+			stopPolling();
+			vi.useRealTimers();
+		}
 	});
 
 	it('does not start twice', async () => {

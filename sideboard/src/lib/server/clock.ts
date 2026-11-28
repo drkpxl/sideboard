@@ -21,3 +21,15 @@ export function nowMs(): number {
 export function now(): Date {
 	return new Date(nowMs());
 }
+
+/**
+ * Log, once at start, that the clock is frozen, or that `SIDEBOARD_NOW` is set but is not a date
+ * (the clock then stays live). Silent when it is unset. Call it once; `nowMs` never logs.
+ */
+export function logClockMode(): void {
+	const raw = process.env.SIDEBOARD_NOW;
+	if (!raw) return;
+	const ms = frozenMs();
+	if (ms === null) console.error(`SIDEBOARD_NOW is set but is not a date: the clock stays live`);
+	else console.log(`clock frozen at ${new Date(ms).toISOString()}`);
+}
