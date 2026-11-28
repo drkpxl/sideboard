@@ -27,7 +27,7 @@ options:
   bins_source: calendar.reminders
   nws_alert_entity: sensor.nws_alerts_lakewood_nws_alerts_alerts
   leak_sensors:
-    - binary_sensor.smart_water_leak_sensor_150010200809_waterleak
+    - binary_sensor.garage_water_leak_sensor_safety
     - binary_sensor.water_meter_10550481_leak_sensor_2
   co_sensors: []
   radon_sensor: ""

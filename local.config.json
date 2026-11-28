@@ -15,11 +15,12 @@
     "binsSource": "calendar.reminders",
     "nwsAlertEntity": "sensor.nws_alerts_lakewood_nws_alerts_alerts",
     "leakSensors": [
-      "binary_sensor.smart_water_leak_sensor_150010200809_waterleak",
+      "binary_sensor.garage_water_leak_sensor_safety",
       "binary_sensor.water_meter_10550481_leak_sensor_2"
     ],
     "coSensors": [
-      "sensor.emmie_air_quality_carbon_monoxide_2"
+      "sensor.emmie_first_air_quality_monitor_carbon_monoxide",
+      "sensor.basement_second_air_quality_monitor_carbon_monoxide"
     ],
     "radonSensor": "sensor.airthings_wave2_025444_radon_1_day_average",
     "doorSensors": [
