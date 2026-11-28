@@ -33,7 +33,7 @@
     "garageDoors": [
       "cover.smart_garage_door_2305169042103561070348e1e9c6c3ce_garage"
     ],
-    "birdnetSensor": "sensor.birdnet_go",
+    "birdnetSensor": null,
     "commuteSensor": "sensor.work",
     "workdaySensor": "binary_sensor.workday_sensor",
     "commutePresence": "person.steven"
