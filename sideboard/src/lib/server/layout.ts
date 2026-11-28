@@ -37,6 +37,9 @@ const EMERGENCY_XLONG = 40;
 const EMERGENCY_MAX_ROWS = 8;
 const ACT_NOW_LONG = 30;
 const ACT_NOW_XLONG = 46;
+/** The overnight headline: '' up to 18 characters, 'long' up to 38, 'xlong' beyond. */
+const OVERNIGHT_MAX = 18;
+const OVERNIGHT_LONG_MAX = 38;
 
 const longest = (texts: string[]): number => texts.reduce((m, t) => Math.max(m, [...t].length), 0);
 
@@ -65,7 +68,8 @@ export function actNowPaint(
 	const more = left > 0 ? moreTpl.replace('{n}', String(left)) : null;
 	const len = longest(lines.map((l) => l.text));
 	const size = len > ACT_NOW_XLONG ? ' xlong' : len > ACT_NOW_LONG ? ' long' : '';
-	return { lines, more, classes: `rows-${lines.length + (more ? 1 : 0)}${size}` };
+	const rows = lines.length + (more ? 1 : 0);
+	return { lines, more, classes: `rows-${rows}${size}`, rows, longest: len };
 }
 
 /** The 1.x `fmtTotal`: whole numbers when large, one decimal when small, a dash when unknown. */
@@ -153,7 +157,7 @@ function eveningPaint(vm: LegacyViewmodel, hour: number): EveningPaint {
 		railParts: rail,
 		heading: e.tomorrowName ? `${S.tomorrow} · ${e.tomorrowName}` : S.tomorrow,
 		agenda: paintRows(e.agenda, S.allDay),
-		overnightSize: len > 30 ? 'xlong' : len > 18 ? 'long' : ''
+		overnightSize: len > OVERNIGHT_LONG_MAX ? 'xlong' : len > OVERNIGHT_MAX ? 'long' : ''
 	};
 }
 
@@ -254,6 +258,6 @@ export function emptyLayout(): Layout {
 			railParts: []
 		},
 		emergency: { classes: 'rows-0' },
-		actNow: { lines: [], more: null, classes: 'rows-0' }
+		actNow: { lines: [], more: null, classes: 'rows-0', rows: 0, longest: 0 }
 	};
 }

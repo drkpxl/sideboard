@@ -26,6 +26,10 @@
 	let tenths = $state(untrack(() => Math.trunc((data.scale ?? data.vm.layout.uiScale) * 10 + 0.5)));
 	const shown = $derived(`${Math.trunc(tenths / 10)}.${tenths % 10}`);
 
+	// The value badge and the hint are fixed overlays above the board, so they are not painted while
+	// an emergency covers the page. The two tap buttons stay: a tap must still reach the window
+	// listener that silences the alarm.
+
 	// The real board with only the scale replaced, and Act now emptied so the temperature
 	// hero is always the thing being sized. Emergencies are left alone and still cover the page.
 	const sized = $derived<Viewmodel>({
@@ -33,7 +37,7 @@
 		layout: {
 			...board.vm.layout,
 			uiScale: tenths / 10,
-			actNow: { lines: [], more: null, classes: 'rows-0' }
+			actNow: { lines: [], more: null, classes: 'rows-0', rows: 0, longest: 0 }
 		}
 	});
 
@@ -48,8 +52,10 @@
 
 <button type="button" class="tap left" aria-label={data.words.smaller} onclick={() => step(-1)}></button>
 <button type="button" class="tap right" aria-label={data.words.larger} onclick={() => step(1)}></button>
-<div class="value">{shown}</div>
-<div class="hint">{data.words.hint}</div>
+{#if board.vm.tiers.emergency.length === 0}
+	<div class="value">{shown}</div>
+	<div class="hint">{data.words.hint}</div>
+{/if}
 
 <style>
 	.tap {

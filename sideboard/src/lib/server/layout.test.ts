@@ -107,6 +107,8 @@ describe('actNowPaint class boundaries', () => {
 		]);
 		expect(p.more).toBeNull();
 		expect(p.classes).toBe('rows-3');
+		expect(p.rows).toBe(3);
+		expect(p.longest).toBe(7);
 	});
 
 	it('cuts at maxAlerts and adds the ready more line, which counts as a row', () => {
@@ -114,12 +116,15 @@ describe('actNowPaint class boundaries', () => {
 		expect(p.lines).toHaveLength(3);
 		expect(p.more).toBe('+3 more');
 		expect(p.classes).toBe('rows-4');
+		expect(p.rows).toBe(4);
+		expect(p.longest).toBe(5);
 		expect(actNowPaint(items(5, 5, 5, 5), 3, '+{n} más').more).toBe('+1 más');
 	});
 
 	it('is rows-0 with nothing, and honours a maxAlerts of 1', () => {
-		expect(actNowPaint([], 3, MORE)).toEqual({ lines: [], more: null, classes: 'rows-0' });
+		expect(actNowPaint([], 3, MORE)).toEqual({ lines: [], more: null, classes: 'rows-0', rows: 0, longest: 0 });
 		expect(actNowPaint(items(5, 5), 1, MORE).classes).toBe('rows-2');
+		expect(actNowPaint(items(5, 5), 1, MORE).rows).toBe(2);
 	});
 
 	it('adds long above 30 characters and xlong above 46', () => {
@@ -131,6 +136,15 @@ describe('actNowPaint class boundaries', () => {
 
 	it('measures only the lines shown, not the ones folded into more', () => {
 		expect(actNowPaint(items(5, 5, 60), 2, MORE).classes).toBe('rows-3');
+		const p = actNowPaint(items(5, 9, 60), 2, MORE);
+		expect(p.longest).toBe(9);
+		expect(p.rows).toBe(3);
+	});
+
+	it('counts longest in characters, not bytes, and leaves the more line out', () => {
+		const p = actNowPaint([{ id: 'a', text: 'Humedad alta: sótano' }, { id: 'b', text: 'x' }], 1, '+{n} more, a very long tail line');
+		expect(p.longest).toBe(20);
+		expect(p.rows).toBe(2);
 	});
 });
 
@@ -244,7 +258,7 @@ describe('layout from a populated state', () => {
 			{ time: 'ALL DAY', name: 'Test Day', allDay: true }
 		]);
 		const len = vm.evening.overnight.main.length;
-		expect(e.overnightSize).toBe(len > 30 ? 'xlong' : len > 18 ? 'long' : '');
+		expect(e.overnightSize).toBe(len > 38 ? 'xlong' : len > 18 ? 'long' : '');
 	});
 
 	it('fills the night and ambient paint', () => {
@@ -366,7 +380,7 @@ describe('layout from an empty state', () => {
 			railParts: []
 		});
 		expect(l.emergency.classes).toBe('rows-0');
-		expect(l.actNow).toEqual({ lines: [], more: null, classes: 'rows-0' });
+		expect(l.actNow).toEqual({ lines: [], more: null, classes: 'rows-0', rows: 0, longest: 0 });
 	});
 });
 
@@ -376,7 +390,7 @@ describe('layout rules on hand-built input', () => {
 		return buildViewmodel();
 	}
 
-	it('sizes the overnight headline: 18 and under blank, up to 30 long, beyond xlong', () => {
+	it('sizes the overnight headline: 18 and under blank, up to 38 long, beyond xlong', () => {
 		const vm = base();
 		const size = (n: number) => {
 			vm.evening.overnight.main = text(n);
@@ -385,7 +399,9 @@ describe('layout rules on hand-built input', () => {
 		expect(size(18)).toBe('');
 		expect(size(19)).toBe('long');
 		expect(size(30)).toBe('long');
-		expect(size(31)).toBe('xlong');
+		expect(size(31)).toBe('long');
+		expect(size(38)).toBe('long');
+		expect(size(39)).toBe('xlong');
 	});
 
 	it('sizes the ambient hero: up to 3 characters blank, 4 or more wide', () => {

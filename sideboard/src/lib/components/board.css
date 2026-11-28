@@ -104,6 +104,12 @@ body { font-family: 'Work Sans', sans-serif; }
 /* Slot that Act now takes over from a screen's hero block. */
 .hero-slot { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
 .hero-slot > * { flex: 1; min-height: 0; }
+/* Every screen gives the Act now hero a definite box, so the hero never invents a height.
+   Morning: exactly the box of the countdown block it replaces (979.5 by 393.8 design px at
+   1280 by 800, measured), so the agenda, the advice, the tiles and the footer stay where they
+   are. The width is the grid cell's. Night: full content width, 450 design px high. Evening
+   and ambient: the column and the body region (see .e-left and the ambient component). */
+.m-hero { height: 393.8px; }
 
 /* ------------------------------------------------ rails */
 
@@ -617,7 +623,7 @@ body { font-family: 'Work Sans', sans-serif; }
 /* v2 additions */
 .tile .cap.top { margin-bottom: auto; }
 .tile.power .head .cap { width: min-content; }
-.n-hero { width: 100%; padding: 0 65px; flex: none; }
+.n-hero { width: 100%; height: 450px; padding: 0 65px; flex: none; }
 .agenda-row .n.dim { color: var(--label); }
 
 /* v2 hardening: long server strings clamp inside their box instead of pushing the layout. */
@@ -646,8 +652,10 @@ body { font-family: 'Work Sans', sans-serif; }
 .m-foot-right { flex: 0 1 auto; min-width: 0; max-width: 45%; }
 
 /* v2 paint: the overnight headline is a weather warning and is never cut. The server
-   picks the size class from the text length ('' up to 18 characters keeps the 1.x
-   size, 'long' up to 30, 'xlong' beyond). Longer text steps the type down and wraps. */
+   picks the size class from the text length: '' up to 18 characters keeps the 1.x size
+   (79 px, one line), 'long' up to 38 characters is 58 px and may wrap to two lines, 'xlong'
+   beyond is 40 px and may wrap. A wrapped headline takes height from the usage card below it,
+   so that card's bars get shorter by the same amount and its content never spills. */
 .screen .e-card .big.long,
 .screen .e-card .big.xlong {
   white-space: normal;
@@ -657,6 +665,8 @@ body { font-family: 'Work Sans', sans-serif; }
 }
 .screen .e-card .big.long { font-size: 58px; }
 .screen .e-card .big.xlong { font-size: 40px; }
+.e-right:has(.big.long) .e-usage .bars { max-height: 33px; }
+.e-right:has(.big.xlong) .e-usage .bars { max-height: 40px; }
 
 /* The rain caption is server text of unknown length: one line, so the tile keeps its 1.x height
    and the value above it is never pushed out. */

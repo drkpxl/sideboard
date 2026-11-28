@@ -83,6 +83,8 @@ describe('?actnow=demo and ?actnow=demoN', () => {
 		expect(d.actNow.lines).toHaveLength(2);
 		expect(d.actNow.more).toBeNull();
 		expect(d.actNow.classes).toMatch(/^rows-2/);
+		expect(d.actNow.rows).toBe(2);
+		expect(d.actNow.longest).toBe(Math.max(...d.tiers.actNow.map((i) => [...i.text].length)));
 	});
 
 	it('gives N items from 1 to 6 and clamps beyond', () => {
@@ -99,6 +101,8 @@ describe('?actnow=demo and ?actnow=demoN', () => {
 		expect(d.actNow.lines).toHaveLength(3);
 		expect(d.actNow.more).toBe('+2 more');
 		expect(d.actNow.classes).toMatch(/^rows-4/);
+		expect(d.actNow.rows).toBe(4);
+		expect(d.actNow.longest).toBe(Math.max(...d.tiers.actNow.slice(0, 3).map((i) => [...i.text].length)));
 		setup({ config: { maxAlerts: 2, language: 'es' } });
 		const es = ok('actnow=demo5');
 		expect(es.actNow.lines).toHaveLength(2);

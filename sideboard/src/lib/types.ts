@@ -254,6 +254,26 @@ export interface AddonOptions {
 	time_format?: string;
 	nws_alerts?: boolean;
 	nws_user_agent?: string;
+	/** New in 2. Indoor humidity sensor entity. */
+	indoor_humidity_entity?: string;
+	/** New in 2. Outdoor temperature sensor entity, used before the weather entity. */
+	outdoor_temp_entity?: string;
+	/** New in 2. Outdoor humidity sensor entity, used before the weather entity. */
+	outdoor_humidity_entity?: string;
+	/** New in 2. Outdoor wind speed sensor entity, used before the weather entity. */
+	outdoor_wind_entity?: string;
+	/** New in 2. Smoke sensor entities, an emergency when on. */
+	smoke_sensors?: string[];
+	/** New in 2. Rows of `{ entity, place }`. Later rows win over earlier ones for the same entity. */
+	sensor_places?: { entity?: string; place?: string }[];
+	/** New in 2. Percent. Blank or missing turns the check off. */
+	indoor_humidity_high?: number | null;
+	/** New in 2. In Home Assistant's temperature unit. Blank or missing turns the check off. */
+	indoor_temp_low?: number | null;
+	/** New in 2. Hours. Blank or missing turns the check off. */
+	sensor_silent_hours?: number | null;
+	/** New in 2. 0.6 to 1.4, clamped by `normalizeConfig`. */
+	ui_scale?: number;
 }
 
 // ---------------------------------------------------------------------------
@@ -404,7 +424,8 @@ export interface EveningPaint {
 	agenda: PaintRow[];
 	/**
 	 * Size class for the overnight headline, chosen by the server from its length:
-	 * '' up to 18 characters, 'long' up to 30, 'xlong' beyond.
+	 * '' up to 18 characters (one line, 79 px type), 'long' up to 38 (58 px, may wrap to two lines),
+	 * 'xlong' beyond (40 px, may wrap, never cut).
 	 */
 	overnightSize: '' | 'long' | 'xlong';
 }
@@ -461,6 +482,10 @@ export interface ActNowPaint {
 	 * plus " long" when the longest shown text is over 30 characters or " xlong" when over 46.
 	 */
 	classes: string;
+	/** The number of painted lines: `lines.length` plus one when `more` is set. The page paints it into `--n`. */
+	rows: number;
+	/** The character count of the longest text in `lines` (0 when none). The `more` line is not counted. Painted into `--ch`. */
+	longest: number;
 }
 
 /**

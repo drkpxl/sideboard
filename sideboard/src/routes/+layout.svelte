@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Root layout: the one place the app's client jobs start.
-	 * - the viewmodel store and the single event stream (not on pages whose data says `noStream`)
+	 * - the viewmodel store and the single event stream
 	 * - the 15 second clock tick, the stage scaling and its listeners
 	 * - the 04:10 nightly reload
 	 * Everything is stopped when the layout is destroyed.
@@ -26,8 +26,7 @@
 	});
 
 	onMount(() => {
-		const stops = [clock.start(), stage.start()];
-		if (!(page.data as { noStream?: boolean }).noStream) stops.push(board.start());
+		const stops = [clock.start(), stage.start(), board.start()];
 
 		// Reload nightly at 04:10 device time, for kiosk hygiene.
 		const now = new Date();
