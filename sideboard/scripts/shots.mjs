@@ -47,6 +47,7 @@ const ROOT = path.resolve(PROJECT, '..'); // <repo>
 const MOCK = path.join(PROJECT, 'test/mock-ha.mjs');
 const APP = path.join(PROJECT, 'build/index.js');
 const CONFIG = path.join(PROJECT, 'test/fixtures/config.json');
+const CONFIG_RICH = path.join(PROJECT, 'test/fixtures/config-rich.json');
 const NOW = '2026-03-11T19:00:00Z';
 
 const VIEWPORT = { width: 1280, height: 800 };
@@ -71,6 +72,17 @@ const LETTERBOX = [
   ...['morning', 'evening', 'night', 'ambient'].map((n) => ({ name: `letterbox ${n}`, scenario: 'baseline', path: `/?screen=${n}` })),
   ...['morning', 'evening', 'night', 'ambient'].map((n) => ({ name: `letterbox ${n} with act now`, scenario: 'actnow-multi', path: `/?screen=${n}` })),
   { name: 'letterbox act-now', scenario: 'actnow-multi', path: '/' },
+];
+
+/** The overlap pass: the board screens with nothing to do, the same with Act now, and the night screen with a bird, with and without Act now. */
+const OVERLAP = [
+  ...['morning', 'evening', 'night', 'ambient'].map((n) => ({ name: `overlap ${n}`, scenario: 'baseline', config: CONFIG, path: `/?screen=${n}` })),
+  ...['morning', 'evening', 'night', 'ambient'].map((n) => ({ name: `overlap ${n} with act now`, scenario: 'actnow-multi', config: CONFIG, path: `/?screen=${n}` })),
+  { name: 'overlap night with act now and bird', scenario: 'actnow-bird', config: CONFIG_RICH, path: '/?screen=night' },
+  // A bird and no live Act now: the full card with the clock, then the same night with the demo Act now hero on top.
+  { name: 'overlap night with bird', scenario: 'bird-night', config: CONFIG_RICH, path: '/?screen=night' },
+  { name: 'overlap night with bird and actnow demo', scenario: 'bird-night', config: CONFIG_RICH, path: '/?screen=night&actnow=demo' },
+  { name: 'overlap night with bird and alert demo', scenario: 'bird-night', config: CONFIG_RICH, path: '/?screen=night&alert=demo' },
 ];
 
 // ------------------------------------------------------------------ options
@@ -183,7 +195,7 @@ async function waitFor(fn, ms, what) {
 }
 
 /** The mock and the built app for one scenario. Returns the app's base URL and a stop function. */
-async function startScenario(scenario) {
+async function startScenario(scenario, config = CONFIG) {
   const mockPort = await freePort();
   const mock = start(`mock(${scenario})`, [MOCK, '--scenario', scenario, '--port', String(mockPort)], { SIDEBOARD_NOW: NOW });
   let app = null;
@@ -202,7 +214,7 @@ async function startScenario(scenario) {
       SUPERVISOR_TOKEN: '',
       HASSIO_TOKEN: '',
       APP_TOKEN: '',
-      SIDEBOARD_CONFIG: CONFIG,
+      SIDEBOARD_CONFIG: config,
       SIDEBOARD_NOW: NOW,
     });
     const base = `http://127.0.0.1:${appPort}`;
@@ -403,6 +415,107 @@ async function renderLetterbox(context, base, def) {
   return { name: def.name, problems, note };
 }
 
+// ----------------------------------------------------------------- overlap
+
+/** Runs in the page: text that overlaps other text, and text cut by a clipping ancestor. */
+function findTextProblems() {
+  const vis = (el) => {
+    for (let e = el; e && e.nodeType === 1; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || Number(cs.opacity) === 0) return false;
+    }
+    return true;
+  };
+  const cls = (el) => String(el.className).replace(/\s*svelte-\w+/g, '').trim().slice(0, 40);
+  const label = (el) => `<${el.tagName.toLowerCase()} class="${cls(el)}"> "${el.textContent.trim().replace(/\s+/g, ' ').slice(0, 40)}"`;
+  // One entry per text node: its own line boxes, each cut down to the ink of its glyphs.
+  const items = [];
+  const ctx = document.createElement('canvas').getContext('2d');
+  const stage = document.querySelector('.stage');
+  const scale = stage && stage.offsetWidth > 0 ? stage.getBoundingClientRect().width / stage.offsetWidth : 1;
+  const w = document.createTreeWalker(document.querySelector('.board') || document.body, NodeFilter.SHOW_TEXT);
+  for (let n = w.nextNode(); n; n = w.nextNode()) {
+    if (!n.nodeValue.trim()) continue;
+    const el = n.parentElement;
+    if (!vis(el)) continue;
+    const range = document.createRange();
+    range.selectNodeContents(n);
+    const rs = [...range.getClientRects()].filter((q) => q.width > 0.5 && q.height > 0.5);
+    if (rs.length === 0) continue;
+    // The vertical extent of each line is the ink of its glyphs, measured on a canvas with the
+    // element's own font: the baseline sits fontBoundingBoxAscent below the top of the line's
+    // content box, and the ink runs from actualBoundingBoxAscent above it to actualBoundingBoxDescent
+    // below it. Line spacing, and the empty room a tight line-height leaves in the box, do not count.
+    const cs = getComputedStyle(el);
+    const fs = parseFloat(cs.fontSize);
+    ctx.font = `${cs.fontStyle} ${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+    let shown = n.nodeValue.replace(/\s+/g, ' ').trim();
+    if (cs.textTransform === 'uppercase') shown = shown.toUpperCase();
+    else if (cs.textTransform === 'lowercase') shown = shown.toLowerCase();
+    const m = ctx.measureText(shown);
+    const boxes = rs.map((q) => {
+      if (typeof m.fontBoundingBoxAscent !== 'number') {
+        const pad = Math.max(0, (q.height - fs * 0.72) / 2);
+        return { l: q.left, r: q.right, t: q.top + pad, b: q.bottom - pad };
+      }
+      const baseline = q.top + m.fontBoundingBoxAscent * scale;
+      return { l: q.left, r: q.right, t: baseline - m.actualBoundingBoxAscent * scale, b: baseline + m.actualBoundingBoxDescent * scale };
+    });
+    items.push({ el, boxes });
+  }
+  const overlaps = [];
+  for (let a = 0; a < items.length; a++) {
+    for (let b = a + 1; b < items.length; b++) {
+      const A = items[a], B = items[b];
+      if (A.el === B.el) continue;
+      let hit = null;
+      for (const p of A.boxes) {
+        for (const q of B.boxes) {
+          const ox = Math.min(p.r, q.r) - Math.max(p.l, q.l);
+          const oy = Math.min(p.b, q.b) - Math.max(p.t, q.t);
+          if (ox > 1.5 && oy > 1.5 && !hit) hit = { ox: Math.round(ox * 10) / 10, oy: Math.round(oy * 10) / 10, y: Math.round(Math.max(p.t, q.t) * 10) / 10 };
+        }
+      }
+      if (hit) overlaps.push(`${label(A.el)} X ${label(B.el)} (${hit.ox} by ${hit.oy} px at y=${hit.y})`);
+    }
+  }
+  const clipped = [];
+  for (const it of items) {
+    for (let e = it.el.parentElement; e && e !== document.body; e = e.parentElement) {
+      const cs = getComputedStyle(e);
+      if (cs.overflowX === 'visible' && cs.overflowY === 'visible') continue;
+      const c = e.getBoundingClientRect();
+      if (it.boxes.some((q) => q.l < c.left - 1 || q.r > c.right + 1 || q.t < c.top - 1 || q.b > c.bottom + 1)) {
+        clipped.push(`${label(it.el)} cut by <${e.tagName.toLowerCase()} class="${cls(e)}"> box y ${c.top.toFixed(0)} to ${c.bottom.toFixed(0)}`);
+        break;
+      }
+    }
+  }
+  return { overlaps, clipped, texts: items.length };
+}
+
+/** One page of the overlap pass. Returns { name, problems, note }; nothing is written. */
+async function renderOverlap(context, base, def) {
+  const problems = [];
+  let note = '';
+  const page = await context.newPage();
+  try {
+    const response = await page.goto(base + def.path, { waitUntil: 'load' });
+    if (!response || response.status() !== 200) problems.push(`navigation answered HTTP ${response ? response.status() : 'none'}, not 200`);
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    await page.waitForTimeout(SETTLE_MS);
+    const r = await page.evaluate(findTextProblems);
+    note = `${r.texts} texts`;
+    for (const o of r.overlaps) problems.push(`overlap: ${o}`);
+    for (const c of r.clipped) problems.push(`clipped: ${c}`);
+  } catch (e) {
+    problems.push(`could not render: ${e.message}`);
+  } finally {
+    await page.close().catch(() => {});
+  }
+  return { name: def.name, problems, note };
+}
+
 // ------------------------------------------------------------------- render
 
 async function render(context, base, def) {
@@ -464,6 +577,7 @@ async function main() {
   mkdirSync(outDir, { recursive: true });
   const results = [];
   const letterbox = [];
+  const overlap = [];
   const byScenario = new Map();
   for (const p of wanted) byScenario.set(p.scenario, [...(byScenario.get(p.scenario) || []), p]);
 
@@ -498,6 +612,28 @@ async function main() {
         }
       } finally {
         if (run) await run.stop();
+      }
+    }
+    // The overlap pass: one mock and app per scenario and config, after the pages and the letterbox pass.
+    if (only.length === 0) {
+      const groups = new Map();
+      for (const d of OVERLAP) {
+        const key = `${d.scenario}\n${d.config}`;
+        groups.set(key, [...(groups.get(key) || []), d]);
+      }
+      for (const defs of groups.values()) {
+        let run = null;
+        try {
+          run = await startScenario(defs[0].scenario, defs[0].config);
+          for (const def of defs) {
+            const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1.5, hasTouch: true });
+            try { overlap.push(await renderOverlap(context, run.base, def)); } finally { await context.close().catch(() => {}); }
+          }
+        } catch (e) {
+          for (const def of defs) if (!overlap.some((r) => r.name === def.name)) overlap.push({ name: def.name, problems: [`scenario ${def.scenario}: ${e.message}`], note: '' });
+        } finally {
+          if (run) await run.stop();
+        }
       }
     }
   } finally {
@@ -544,8 +680,21 @@ async function main() {
       : `shots: letterbox ${LETTERBOX_VIEWPORT.width}x${LETTERBOX_VIEWPORT.height} @1.5: ${letterboxFailed} of ${LETTERBOX.length} pages FAILED: ${names}`);
     if (letterbox.length < LETTERBOX.length) letterboxFailed++;
   }
+  // The overlap result goes on its own line, after the letterbox line and before the last line.
+  let overlapFailed = 0;
+  if (only.length === 0) {
+    for (const r of overlap) {
+      for (const p of r.problems) console.log(`FAIL ${r.name}: ${p}`);
+      if (r.problems.length > 0) overlapFailed++;
+    }
+    const names = overlap.filter((r) => r.problems.length > 0).map((r) => r.name).join(', ');
+    console.log(overlapFailed === 0
+      ? `shots: overlap ${VIEWPORT.width}x${VIEWPORT.height} @1.5: ${overlap.length} of ${OVERLAP.length} pages have no text on text and no cut text`
+      : `shots: overlap ${VIEWPORT.width}x${VIEWPORT.height} @1.5: ${overlapFailed} of ${OVERLAP.length} pages FAILED: ${names}`);
+    if (overlap.length < OVERLAP.length) overlapFailed++;
+  }
   console.log(failed === 0 ? `shots: ${wanted.length} of ${wanted.length} pages ok` : `shots: ${failed} of ${wanted.length} pages FAILED: ${wanted.filter((d) => results.find((x) => x.name === d.name).problems.length).map((d) => d.name).join(', ')}`);
-  return failed === 0 && letterboxFailed === 0 ? 0 : 1;
+  return failed === 0 && letterboxFailed === 0 && overlapFailed === 0 ? 0 : 1;
 }
 
 main().then(

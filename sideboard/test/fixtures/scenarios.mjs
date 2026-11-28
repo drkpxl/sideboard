@@ -261,6 +261,22 @@ function richHourly(entry, lh) {
   if (lh === 22 || lh === 23 || lh === 0 || lh === 1) Object.assign(entry, { condition: 'lightning-rainy', precipitation_probability: 85, precipitation: 2.4 });
 }
 
+// A 1x1 PNG as a data URI: a bird image that really loads with no network.
+const TEST_PNG = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+/** The night lines other than Act now: an open door, tonight's rain, an event tomorrow and the latest bird. */
+function nightWithBird(w) {
+  const n = w.nowMs;
+  setState(w, E.door, 'on');
+  w.hooks.hourly = richHourly;
+  w.calendars[E.family] = [timed('Soccer match', atLocal(localDate(n, 1), '10:30'), 90)];
+  entity(w, E.bird, isoHA(n - 30 * MIN), {
+    CommonName: 'House Finch', ScientificName: 'Haemorhous mexicanus', Confidence: 0.87,
+    sourceName: 'test yard mic', BirdImage: { URL: TEST_PNG },
+    friendly_name: 'Test Birdnet',
+  }, allAgo(30));
+}
+
 export const SCENARIOS = {
   baseline: { apply() {} },
   'leak-on': { apply: leakOn(E.leakGarage) },
@@ -340,6 +356,21 @@ export const SCENARIOS = {
       setState(w, E.leakMeter, 'unavailable');
     },
   },
+  // Act now with every other night line present: the latest bird (with an image; needs
+  // config-rich.json, which names the bird sensor), an open door, tonight's rain for the
+  // condition line and an event tomorrow for the first-up footer.
+  'actnow-bird': {
+    apply(w) {
+      radonHigh(w);
+      setState(w, E.kitchenHum, 72);
+      aqiBad(w);
+      setState(w, E.kitchenTemp, 49);
+      setState(w, E.leakMeter, 'unavailable');
+      nightWithBird(w);
+    },
+  },
+  // The same night lines and the bird with nothing for Act now and no emergency.
+  'bird-night': { apply: nightWithBird },
 };
 export const SCENARIO_NAMES = Object.keys(SCENARIOS);
 
