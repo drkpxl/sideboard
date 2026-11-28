@@ -37,7 +37,14 @@
 		min-height: 0;
 		min-width: 0;
 		container-type: size;
-		background: var(--alert);
+		/* The fill is an image, not a `background-color`, on purpose. The whole stage is one composited
+		   layer (the burn-in animation makes it one). Chromium gives such a layer a background colour
+		   taken from the solid colour fills in it that cover about half of it or more. The ambient hero
+		   covers 59 percent of the stage, so its rust became the layer's colour and the compositor
+		   painted it one device pixel past the stage's right edge (and along the top edge when the
+		   stage is letterboxed): a rust line in the margin at 1280 by 657 and 1280 by 720. An image
+		   fill is not a candidate, so the layer keeps the ground colour. */
+		background-image: linear-gradient(var(--alert), var(--alert));
 		color: var(--alert-text);
 		border-radius: var(--radius);
 		overflow: hidden;
