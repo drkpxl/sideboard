@@ -6,10 +6,10 @@
     "outdoorWeather": "weather.lakewoodnws_kbjc",
     "sun": "sun.sun",
     "indoorTemp": "sensor.kitchen_temperature",
-    "indoorHumidity": null,
-    "outdoorTemp": null,
-    "outdoorHumidity": null,
-    "outdoorWind": null,
+    "indoorHumidity": "sensor.kitchen_humidity",
+    "outdoorTemp": "sensor.acurite_5n1_b_2233_temperature",
+    "outdoorHumidity": "sensor.acurite_5n1_b_2233_humidity",
+    "outdoorWind": "sensor.acurite_5n1_b_2233_wind_average",
     "outdoorAqi": "sensor.airnow_aqi",
     "indoorAqi": "sensor.kitchen_aqi",
     "energyToday": "sensor.energy_today",
@@ -41,7 +41,12 @@
     "workdaySensor": "binary_sensor.workday_sensor",
     "commutePresence": "person.steven"
   },
-  "places": {},
+  "places": {
+    "binary_sensor.basement_water_leak_sensor_safety": "basement",
+    "binary_sensor.water_meter_10550481_leak_sensor_2": "water meter",
+    "sensor.emmie_first_air_quality_monitor_carbon_monoxide": "bathroom",
+    "sensor.basement_second_air_quality_monitor_carbon_monoxide": "garage"
+  },
   "dayparts": {
     "morningStart": "05:30",
     "morningEnd": "09:30",
