@@ -27,7 +27,7 @@
 		{/if}
 		{#if paint.condition}<div class="n-cond">{paint.condition}</div>{/if}
 		{#if n.closure}<div class="n-closure" class:open={n.closure.open}>{n.closure.text}</div>{/if}
-		{#if n.bird}<BirdCard bird={n.bird} label={S.latestBird} variant="night" />{/if}
+		{#if n.bird}<BirdCard bird={n.bird} label={S.latestBird} variant="night" compact={acting} />{/if}
 		{#if n.firstUp}<div class="n-first">{n.firstUp}</div>{/if}
 	</div>
 </div>

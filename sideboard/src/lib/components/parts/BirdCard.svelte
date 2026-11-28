@@ -5,13 +5,20 @@
 	 * The latest bird. `small` (morning footer): text then photo. `evening`: photo then text.
 	 * `night`: label, photo, text, stacked. The photo is not shown if its URL fails to load; a new URL tries again.
 	 */
-	let { bird, label, variant }: { bird: Bird; label: string; variant: 'small' | 'evening' | 'night' } =
-		$props();
+	let {
+		bird,
+		label,
+		variant,
+		compact = false
+	}: { bird: Bird; label: string; variant: 'small' | 'evening' | 'night'; compact?: boolean } = $props();
 
 	// The URL that failed to load. The image is not rendered for it, and a new URL tries again.
 	let failed = $state<string | null>(null);
 
-	const size = $derived(variant === 'small' ? 74 : variant === 'evening' ? 128 : 260);
+	// Design pixels; the CSS gives the photo the same size. `compact` (night, Act now up) is the small row.
+	const size = $derived(
+		variant === 'small' ? 74 : variant === 'evening' ? 128 : compact ? 130 : 260
+	);
 </script>
 
 {#snippet photo()}
@@ -34,7 +41,7 @@
 {/snippet}
 
 {#if variant === 'night'}
-	<div class="bird night">
+	<div class="bird night" class:compact>
 		<div class="bird-label">{label}</div>
 		{@render photo()}
 		<div class="bird-text">{@render meta()}</div>

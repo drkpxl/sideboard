@@ -613,6 +613,25 @@ body { font-family: 'Work Sans', sans-serif; }
   text-transform: uppercase;
   color: var(--night-tertiary);
 }
+/* While Act now holds the hero slot (the server sets birdSize 'compact'), the bird is a small
+   row: photo on the left, label, name and time beside it. Same text sizes, far less height, so
+   the card stays clear of the first-up footer. The photo is 130 design pixels, as BirdCard sets
+   its width and height. */
+.bird.night.compact {
+  display: grid;
+  grid-template-columns: auto minmax(0, auto);
+  grid-template-rows: auto auto auto;
+  align-content: center;
+  align-items: center;
+  column-gap: 0;
+  row-gap: 0;
+  max-width: 100%;
+  margin-top: 20px;
+  text-align: left;
+}
+.bird.night.compact .bird-label { grid-column: 2; grid-row: 1; align-self: end; margin-bottom: 6px; }
+.bird.night.compact .bird-img { grid-column: 1; grid-row: 1 / 4; width: 130px; height: 130px; margin-right: 26px; }
+.bird.night.compact .bird-text { grid-column: 2; grid-row: 2 / 4; align-self: start; }
 
 
 /* v2 additions */
