@@ -7,6 +7,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Test harness only: SIDEBOARD_NOW freezes the clock at that instant.
+if (process.env.SIDEBOARD_NOW) {
+  const RealDate = Date, FROZEN = RealDate.parse(process.env.SIDEBOARD_NOW);
+  globalThis.Date = class extends RealDate {
+    constructor(...a) { super(...(a.length ? a : [FROZEN])); }
+    static now() { return FROZEN; }
+  };
+}
+
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 
 // Two runtimes share this file:
@@ -75,6 +84,9 @@ function findLocal(name) {
 function loadConfig() {
   if (fs.existsSync('/data/options.json')) {
     return optionsToConfig(JSON.parse(fs.readFileSync('/data/options.json', 'utf8')));
+  }
+  if (process.env.SIDEBOARD_CONFIG) {
+    return JSON.parse(fs.readFileSync(process.env.SIDEBOARD_CONFIG, 'utf8'));
   }
   const p = findLocal('local.config.json');
   if (!p) {
@@ -1152,7 +1164,7 @@ async function start() {
   loop(pollHistory, 5 * 60000, 'history');
   loop(pollNws, 10 * 60000, 'nws');
 
-  server.listen(CONFIG.port, () => {
+  server.listen(Number(process.env.PORT) || CONFIG.port, process.env.HOST || undefined, () => {
     console.log(`Sideboard on http://0.0.0.0:${CONFIG.port}`);
   });
 }

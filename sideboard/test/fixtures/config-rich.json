@@ -1,0 +1,71 @@
+{
+  "port": 8090,
+  "haUrl": "http://127.0.0.1:8123",
+  "entities": {
+    "weather": "weather.test_home",
+    "outdoorWeather": "weather.test_station",
+    "sun": "sun.sun",
+    "indoorTemp": "sensor.test_kitchen_temperature",
+    "indoorHumidity": "sensor.test_kitchen_humidity",
+    "outdoorTemp": "sensor.test_outdoor_temperature",
+    "outdoorHumidity": "sensor.test_outdoor_humidity",
+    "outdoorWind": "sensor.test_outdoor_wind",
+    "outdoorAqi": "sensor.test_outdoor_aqi",
+    "indoorAqi": "sensor.test_kitchen_aqi",
+    "energyToday": "sensor.test_energy_today",
+    "waterToday": "sensor.test_water_today",
+    "gasTotal": "sensor.test_gas_total",
+    "familyCalendar": "calendar.test_family",
+    "binsSource": "calendar.test_bins",
+    "nwsAlertEntity": "sensor.test_nws_alerts",
+    "leakSensors": [
+      "binary_sensor.test_leak_garage",
+      "binary_sensor.test_leak_meter"
+    ],
+    "coSensors": [
+      "sensor.test_co_upstairs"
+    ],
+    "smokeSensors": [],
+    "radonSensor": "sensor.test_radon",
+    "doorSensors": [
+      "binary_sensor.test_front_door"
+    ],
+    "garageDoors": [
+      "cover.test_garage_door"
+    ],
+    "birdnetSensor": "sensor.test_birdnet",
+    "commuteSensor": "sensor.test_commute",
+    "workdaySensor": "binary_sensor.test_workday",
+    "commutePresence": "person.test_person"
+  },
+  "places": {
+    "binary_sensor.test_leak_garage": "garage",
+    "binary_sensor.test_leak_meter": "water meter",
+    "sensor.test_co_upstairs": "upstairs"
+  },
+  "dayparts": {
+    "morningStart": "05:30",
+    "morningEnd": "09:30",
+    "eveningStart": "16:30",
+    "eveningEnd": "22:30",
+    "dayShows": "ambient"
+  },
+  "prepBufferMin": 15,
+  "aqiAlertThreshold": 125,
+  "coAlertPpm": 9,
+  "radonAlertPciL": 4,
+  "indoorHumidityHigh": 60,
+  "indoorTempLow": 55,
+  "sensorSilentHours": 6,
+  "maxAlerts": 3,
+  "birdMaxAgeHours": 12,
+  "rainProbThreshold": 40,
+  "gasThermsPerFt3": 0.01037,
+  "uiScale": 1,
+  "language": "en",
+  "timeFormat": "12",
+  "nws": {
+    "enabled": false,
+    "userAgent": "sideboard-test"
+  }
+}
