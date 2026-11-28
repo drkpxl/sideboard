@@ -1,4 +1,5 @@
 .env
+notes/
 node_modules/
 .playwright-mcp/
 .DS_Store

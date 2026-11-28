@@ -39,7 +39,7 @@ Rules for the top two tiers:
 
 - The editor cannot suppress, delay or restyle them.
 - They run inside the add-on, from HA state alone, with no dependency on Hermes.
-- **Every configured safety entity is checked at startup and continuously.** An entity that does not exist, is unavailable or unknown, or has been silent past a set age is itself an Act now item. A sensor the board cannot hear cannot alarm. This is the failure 1.x allowed: a renamed entity left the board watching nothing, with no sign on screen.
+- **Every configured safety entity is checked at startup and continuously.** An entity that does not exist, or is unavailable or unknown, is itself an Act now item. So is a numeric sensor (CO in ppm) that has reported nothing past a set age. Binary sensors are exempt from the age rule, because a healthy leak sensor only reports when it changes. A sensor the board cannot hear cannot alarm. This is the failure 1.x allowed: a renamed entity left the board watching nothing, with no sign on screen.
 - Each safety sensor carries a place label in config ("basement", "garage"), because entity names often do not say where the device sits.
 - The red pulse stays under three flashes per second (WCAG 2.3.1). Target is about one per second.
 

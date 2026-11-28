@@ -1,0 +1,120 @@
+{
+  "about": "Black-box expectations for Sideboard 2. scripts/scenario-check.mjs boots the mock Home Assistant with each scenario, boots the built app against it with a frozen clock, fetches /api/viewmodel and applies these checks. The 'given' text is the specification for the synthetic fixture of that scenario. This file is the contract: workers do not edit it.",
+  "defaults": {
+    "now": "2026-03-11T19:00:00Z",
+    "config": "sideboard/test/fixtures/config.json",
+    "ha": "Imperial units, time zone America/Denver, language en. 19:00Z is 13:00 local, which is the day part."
+  },
+  "scenarios": [
+    {
+      "name": "baseline",
+      "given": "Every entity in the test config exists and reports a normal value. Both leak sensors off. CO 0 ppm, last reported 5 minutes before now. Radon 1.2 pCi/L. Kitchen 68 F and 35 percent humidity. Outdoor sensors: 57 F, 38 percent humidity, wind 5 mph. Outdoor AQI 40. Front door and garage door closed. One calendar event later today.",
+      "expect": [
+        { "path": "haOk", "op": "eq", "value": true },
+        { "path": "", "op": "hasKeys", "value": ["generatedAt", "tz", "locale", "hour12", "strings", "dayparts", "alerts", "rail", "morning", "evening", "night", "ambient", "tiers"] },
+        { "path": "tiers.emergency", "op": "len", "value": 0 },
+        { "path": "tiers.actNow", "op": "len", "value": 0 },
+        { "path": "ambient.tempOut", "op": "eq", "value": 57 },
+        { "path": "ambient.humidity", "op": "eq", "value": 38 },
+        { "path": "ambient.windSpeed", "op": "eq", "value": 5 }
+      ]
+    },
+    {
+      "name": "leak-on",
+      "given": "Baseline, but binary_sensor.test_leak_garage is on.",
+      "expect": [
+        { "path": "tiers.emergency", "op": "len", "value": 1 },
+        { "path": "tiers.emergency", "op": "some", "value": { "kind": "leak", "entity": "binary_sensor.test_leak_garage", "place": "garage", "text": "~garage" } }
+      ]
+    },
+    {
+      "name": "co-high",
+      "given": "Baseline, but sensor.test_co_upstairs reads 35 ppm, reported 1 minute before now.",
+      "expect": [
+        { "path": "tiers.emergency", "op": "some", "value": { "kind": "co", "entity": "sensor.test_co_upstairs", "place": "upstairs", "text": "~upstairs" } }
+      ]
+    },
+    {
+      "name": "leak-entity-missing",
+      "given": "Baseline, but binary_sensor.test_leak_garage does not appear in /api/states at all.",
+      "expect": [
+        { "path": "tiers.emergency", "op": "len", "value": 0 },
+        { "path": "tiers.actNow", "op": "some", "value": { "kind": "sensor_missing", "entity": "binary_sensor.test_leak_garage" } }
+      ]
+    },
+    {
+      "name": "leak-entity-unavailable",
+      "given": "Baseline, but binary_sensor.test_leak_garage has state unavailable.",
+      "expect": [
+        { "path": "tiers.emergency", "op": "len", "value": 0 },
+        { "path": "tiers.actNow", "op": "some", "value": { "kind": "sensor_unavailable", "entity": "binary_sensor.test_leak_garage" } }
+      ]
+    },
+    {
+      "name": "co-unknown",
+      "given": "Baseline, but sensor.test_co_upstairs has state unknown.",
+      "expect": [
+        { "path": "tiers.actNow", "op": "some", "value": { "kind": "sensor_unavailable", "entity": "sensor.test_co_upstairs" } }
+      ]
+    },
+    {
+      "name": "co-silent",
+      "given": "Baseline, but sensor.test_co_upstairs reads 0 ppm with last_changed, last_updated and last_reported all 30 hours before now. The limit in the test config is 6 hours.",
+      "expect": [
+        { "path": "tiers.emergency", "op": "len", "value": 0 },
+        { "path": "tiers.actNow", "op": "some", "value": { "kind": "sensor_silent", "entity": "sensor.test_co_upstairs" } }
+      ]
+    },
+    {
+      "name": "leak-binary-quiet",
+      "given": "Baseline, but both leak sensors are off with last_changed, last_updated and last_reported 60 days before now. A healthy binary sensor only reports on change, so this must raise nothing.",
+      "expect": [
+        { "path": "tiers.emergency", "op": "len", "value": 0 },
+        { "path": "tiers.actNow", "op": "noneKind", "value": ["sensor_silent", "sensor_missing", "sensor_unavailable"] }
+      ]
+    },
+    {
+      "name": "radon-high",
+      "given": "Baseline, but sensor.test_radon reads 6.1 pCi/L. The limit is 4.",
+      "expect": [
+        { "path": "tiers.actNow", "op": "some", "value": { "kind": "radon" } }
+      ]
+    },
+    {
+      "name": "humidity-high",
+      "given": "Baseline, but sensor.test_kitchen_humidity reads 72 percent. The limit is 60.",
+      "expect": [
+        { "path": "tiers.actNow", "op": "some", "value": { "kind": "humidity_high" } }
+      ]
+    },
+    {
+      "name": "house-cold",
+      "given": "Baseline, but sensor.test_kitchen_temperature reads 49 F. The limit is 55.",
+      "expect": [
+        { "path": "tiers.actNow", "op": "some", "value": { "kind": "temp_low" } }
+      ]
+    },
+    {
+      "name": "aqi-bad",
+      "given": "Baseline, but sensor.test_outdoor_aqi reads 160. The limit is 125.",
+      "expect": [
+        { "path": "tiers.actNow", "op": "some", "value": { "kind": "aqi" } }
+      ]
+    },
+    {
+      "name": "door-open-night",
+      "now": "2026-03-12T06:30:00Z",
+      "given": "Baseline at 00:30 local, which is night, but binary_sensor.test_front_door is on (open).",
+      "expect": [
+        { "path": "tiers.actNow", "op": "some", "value": { "kind": "door_open", "entity": "binary_sensor.test_front_door" } }
+      ]
+    },
+    {
+      "name": "door-open-day",
+      "given": "Baseline at 13:00 local, but binary_sensor.test_front_door is on (open). An open door in the daytime is not an alert.",
+      "expect": [
+        { "path": "tiers.actNow", "op": "noneKind", "value": ["door_open"] }
+      ]
+    }
+  ]
+}
