@@ -328,6 +328,15 @@ export interface Ambient {
 // Layout (D4, D14)
 // ---------------------------------------------------------------------------
 
+/** One agenda row, ready to paint. */
+export interface PaintRow {
+	/** Ready clock ("8:30") or the localised all-day word ("ALL DAY"). Server-computed. */
+	time: string;
+	name: string;
+	/** True for an all-day row, so the client picks the smaller style without comparing strings. */
+	allDay: boolean;
+}
+
 /**
  * Paint-ready values for the morning screen. The 1.x keys `morning` and `rail`
  * are frozen for the parity test, so everything the 1.x client used to format
@@ -351,6 +360,22 @@ export interface MorningPaint {
 	tempAlerting: boolean;
 	/** True when an Act now item highlights the air quality tile (1.x `alert.tile === 'aqi'`). */
 	aqiAlerting: boolean;
+	/** Outside temperature with the degree sign, "57°", or "—" when unknown. Server-computed. */
+	tempOut: string;
+	/** Inside temperature with the degree sign, "68°", or "—" when unknown. Server-computed. */
+	tempIn: string;
+	/** Outside AQI rounded to an integer, "40", or "—" when unknown. Server-computed. */
+	aqiOut: string;
+	/** Inside AQI rounded to an integer, "12", or "—" when unknown. Server-computed. */
+	aqiIn: string;
+	/** Chance of rain with the percent sign, "5%", or "—" when unknown. Server-computed. */
+	rainProb: string;
+	/** The ready caption under the rain value: the peak line or the chance-of-rain line, localised. Server-computed. */
+	rainCaption: string;
+	/** Right-hand rail parts after the clock, ready and localised, e.g. ["SUNRISE 6:30", "SUNSET 6:20"]. Server-computed. */
+	railParts: string[];
+	/** `morning.agenda` ready to paint: the clock or the localised all-day word, and the all-day flag. Server-computed. */
+	agenda: PaintRow[];
 }
 
 /** Paint-ready values for the evening screen. Same rules as `MorningPaint`. */
@@ -371,6 +396,71 @@ export interface EveningPaint {
 	axisEnd: string;
 	/** True when the overnight card should show its alert style (storms expected). */
 	overnightAlerting: boolean;
+	/** Right-hand rail parts after the clock, ready, e.g. ["68° IN", "60° OUT"]. Server-computed. */
+	railParts: string[];
+	/** Section heading with a middle dot and no dash, e.g. "TOMORROW · THURSDAY". Server-computed. */
+	heading: string;
+	/** `evening.agenda` ready to paint. Server-computed. */
+	agenda: PaintRow[];
+	/**
+	 * Size class for the overnight headline, chosen by the server from its length:
+	 * '' up to 18 characters, 'long' up to 30, 'xlong' beyond.
+	 */
+	overnightSize: '' | 'long' | 'xlong';
+}
+
+/** Paint-ready values for the night screen. */
+export interface NightPaint {
+	/** "68° INSIDE · 60° OUTSIDE" with non-breaking spaces around the dot, or "" when both are unknown. Server-computed. */
+	tempsLine: string;
+}
+
+/** Paint-ready values for the ambient screen (D6). Every string is localised and server-computed. */
+export interface AmbientPaint {
+	/** The hero: "57°", or "—" when unknown. */
+	temp: string;
+	/** '' for a hero of up to 3 characters ("57°", "-5°"), 'wide' for 4 or more ("104°", "-12°"). */
+	tempSize: '' | 'wide';
+	/** "5 mph", or "—". */
+	wind: string;
+	/** "WIND". */
+	windLabel: string;
+	/** "38%", or "—". */
+	humidity: string;
+	/** "HUMIDITY". */
+	humidityLabel: string;
+	/** "68° inside", or null when unknown. */
+	inside: string | null;
+	/** Localised condition word, or null. */
+	condition: string | null;
+	/** "NEXT". */
+	nextLabel: string;
+	/** The next calendar event as one line, "3:30 PM · Team practice", or null when there is none. */
+	next: string | null;
+	/** Right-hand rail parts after the clock, ready, as on the morning screen. */
+	railParts: string[];
+}
+
+/** Size classes for the emergency layer, chosen by the server from the line count and length. */
+export interface TierPaint {
+	/**
+	 * "rows-N" where N is the number of emergency lines, capped at 8 ("rows-0" when none),
+	 * plus " long" when the longest text is over 26 characters or " xlong" when over 40.
+	 */
+	classes: string;
+}
+
+/** The Act now hero, ready to paint. Server-computed. */
+export interface ActNowPaint {
+	/** The lines to show: the first `maxAlerts` items of `tiers.actNow`. */
+	lines: { id: string; text: string }[];
+	/** The ready "+2 more" line when items were left out, else null. */
+	more: string | null;
+	/**
+	 * "rows-N" where N is `lines.length` plus one when `more` is set ("rows-0" when none),
+	 * plus " long" when the longest shown text is over 30 characters or " xlong" when over 46.
+	 */
+	classes: string;
 }
 
 /**
@@ -381,14 +471,16 @@ export interface EveningPaint {
  */
 export interface Layout {
 	/**
-	 * The 1.x compact step: 0 when the screen has all its height, otherwise
-	 * the number of Act now rows (including a "+N more" row) that take height
-	 * from the body, so the matching `compact-N` class can shrink the type.
+	 * The 1.x compact step: the number of Act now rows (including a "+N more"
+	 * row) that take height from the body, so the matching `compact-N` class
+	 * can shrink the type. In v2 the Act now hero replaces a screen's hero block
+	 * and takes no height from the body, so this is normally 0. The step stays
+	 * available to the server.
 	 */
 	compact: number;
 	/**
-	 * Ready-made class string for the stage, e.g. "screen" when `compact` is 0
-	 * and "screen compact compact-2" otherwise. The client sets it as is.
+	 * Ready-made class string for the stage. In v2 it is normally "screen";
+	 * a nonzero `compact` would give "screen compact compact-2". The client sets it as is.
 	 */
 	classes: string;
 	/** D7 type scale, 0.6 to 1.4, from `config.uiScale`. The client applies it as a CSS variable. */
@@ -401,6 +493,23 @@ export interface Layout {
 	dateLine: string;
 	morning: MorningPaint;
 	evening: EveningPaint;
+	night: NightPaint;
+	ambient: AmbientPaint;
+	/** Size classes for the emergency layer. */
+	emergency: TierPaint;
+	/** The Act now hero, ready to paint. */
+	actNow: ActNowPaint;
+}
+
+/**
+ * What the page load returns for ?emergency=demo, ?actnow=demo and ?alert=demo:
+ * demo tiers and their paint, built on the server. The page lays it over the
+ * live viewmodel.
+ */
+export interface DemoOverlay {
+	tiers: Tiers;
+	emergency: TierPaint;
+	actNow: ActNowPaint;
 }
 
 // ---------------------------------------------------------------------------

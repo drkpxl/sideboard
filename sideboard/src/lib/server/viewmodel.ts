@@ -257,7 +257,15 @@ export function placeholderLayout(): Layout {
 			axisStart: '',
 			commuteIconPath: null,
 			tempAlerting: false,
-			aqiAlerting: false
+			aqiAlerting: false,
+			tempOut: '—',
+			tempIn: '—',
+			aqiOut: '—',
+			aqiIn: '—',
+			rainProb: '—',
+			rainCaption: '',
+			railParts: [],
+			agenda: []
 		},
 		evening: {
 			powerBars: [],
@@ -267,8 +275,28 @@ export function placeholderLayout(): Layout {
 			gasTotal: null,
 			axisStart: '',
 			axisEnd: '',
-			overnightAlerting: false
-		}
+			overnightAlerting: false,
+			railParts: [],
+			heading: '',
+			agenda: [],
+			overnightSize: ''
+		},
+		night: { tempsLine: '' },
+		ambient: {
+			temp: '—',
+			tempSize: '',
+			wind: '—',
+			windLabel: '',
+			humidity: '—',
+			humidityLabel: '',
+			inside: null,
+			condition: null,
+			nextLabel: '',
+			next: null,
+			railParts: []
+		},
+		emergency: { classes: 'rows-0' },
+		actNow: { lines: [], more: null, classes: 'rows-0' }
 	};
 }
 

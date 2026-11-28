@@ -1,6 +1,6 @@
 // Synthetic, fully populated viewmodels for the R5 scratch harness.
 // Nothing here is real household data. Deleted with the fixture route.
-import type { Bird, Viewmodel } from '#lib/types.ts';
+import type { ActNowItem, ActNowPaint, AgendaItem, Bird, EmergencyItem, PaintRow, TierPaint, Viewmodel } from '#lib/types.ts';
 
 const STRINGS: Record<string, string> = {
 	locale: 'en-US',
@@ -48,6 +48,40 @@ function pct(values: number[]): number[] {
 	const max = Math.max(...values, 0.001);
 	return values.map((v) => Math.max(6, Math.round((v / max) * 100)));
 }
+
+/** What the server's `layout.*.agenda` holds: the clock, or the localised all-day word with the flag. */
+function paintRows(rows: AgendaItem[]): PaintRow[] {
+	return rows.map((r) =>
+		r.time === 'all day'
+			? { time: STRINGS.allDay, name: r.name, allDay: true }
+			: { time: r.time, name: r.name, allDay: false }
+	);
+}
+
+function sizeSuffix(longest: number, long: number, xlong: number): string {
+	return longest > xlong ? ' xlong' : longest > long ? ' long' : '';
+}
+
+/** `layout.emergency` by the type comment: rows-N (N capped at 8), long over 26 characters, xlong over 40. */
+function emergencyPaint(items: EmergencyItem[]): TierPaint {
+	const longest = Math.max(0, ...items.map((i) => i.text.length));
+	return { classes: `rows-${Math.min(items.length, 8)}${sizeSuffix(longest, 26, 40)}` };
+}
+
+/** `layout.actNow` by the type comment: the first `maxAlerts` lines, a "+N more" line, rows-N, long over 30, xlong over 46. */
+function actNowPaint(items: ActNowItem[], maxAlerts: number, moreTpl: string): ActNowPaint {
+	const lines = items.slice(0, maxAlerts).map((i) => ({ id: i.id, text: i.text }));
+	const left = items.length - lines.length;
+	const more = left > 0 ? moreTpl.replace('{n}', String(left)) : null;
+	const longest = Math.max(0, ...lines.map((l) => l.text.length));
+	return {
+		lines,
+		more,
+		classes: `rows-${lines.length + (more ? 1 : 0)}${sizeSuffix(longest, 30, 46)}`
+	};
+}
+
+const NBSP_DOT = '\u00a0·\u00a0';
 
 const POWER = [0.3, 0.3, 0.3, 0.3, 0.4, 0.9, 1.6, 2.4, 1.4, 1.1, 0.8, 0.7, 0.9, 1.4];
 const WATER = [0, 0, 0, 1, 0, 6, 22, 31, 12, 4, 3, 5, 9, 7];
@@ -97,6 +131,7 @@ function base(): Viewmodel {
 				name: 'Alex — school run'
 			},
 			agenda: [
+				{ time: 'all day', name: 'Test Holiday' },
 				{ time: '8:30', name: 'Standup' },
 				{ time: '1:00', name: 'Dentist — Alex' },
 				{ time: '6:15', name: 'Soccer pickup' }
@@ -142,7 +177,7 @@ function base(): Viewmodel {
 			tempUnit: '°F',
 			tempIn: 68,
 			condition: 'Partly cloudy',
-			next: { text: '8:30 Standup', start: now.toISOString(), allDay: false }
+			next: { text: '8:30 AM · Standup', start: now.toISOString(), allDay: false }
 		},
 		tiers: { emergency: [], actNow: [] },
 		screen: 'morning',
@@ -158,7 +193,15 @@ function base(): Viewmodel {
 				axisStart: '12A',
 				commuteIconPath: 'M5 11L6.5 6.5H17.5L19 11M17.5 16A1.5 1.5 0 0 1 16 14.5A1.5 1.5 0 0 1 17.5 13A1.5 1.5 0 0 1 19 14.5A1.5 1.5 0 0 1 17.5 16M6.5 16A1.5 1.5 0 0 1 5 14.5A1.5 1.5 0 0 1 6.5 13A1.5 1.5 0 0 1 8 14.5A1.5 1.5 0 0 1 6.5 16M18.92 6C18.72 5.42 18.16 5 17.5 5H6.5C5.84 5 5.28 5.42 5.08 6L3 12V20A1 1 0 0 0 4 21H5A1 1 0 0 0 6 20V19H18V20A1 1 0 0 0 19 21H20A1 1 0 0 0 21 20V12L18.92 6Z',
 				tempAlerting: false,
-				aqiAlerting: false
+				aqiAlerting: false,
+				tempOut: '54°',
+				tempIn: '68°',
+				aqiOut: '42',
+				aqiIn: '18',
+				rainProb: '70%',
+				rainCaption: 'peaks 3pm',
+				railParts: ['SUNRISE 6:14', 'SUNSET 8:21'],
+				agenda: []
 			},
 			evening: {
 				powerBars: pct(POWER),
@@ -168,10 +211,36 @@ function base(): Viewmodel {
 				gasTotal: '0.4',
 				axisStart: '12A',
 				axisEnd: '1P',
-				overnightAlerting: false
-			}
+				overnightAlerting: false,
+				railParts: ['71° IN', '63° OUT'],
+				heading: 'TOMORROW · TUESDAY',
+				agenda: [],
+				overnightSize: ''
+			},
+			night: { tempsLine: `71° INSIDE${NBSP_DOT}58° OUTSIDE` },
+			ambient: {
+				temp: '54°',
+				tempSize: '',
+				wind: '7 mph',
+				windLabel: 'WIND',
+				humidity: '41%',
+				humidityLabel: 'HUMIDITY',
+				inside: '68° inside',
+				condition: 'Partly cloudy',
+				nextLabel: 'NEXT',
+				next: '8:30 AM · Standup',
+				railParts: ['SUNRISE 6:14', 'SUNSET 8:21']
+			},
+			emergency: { classes: 'rows-0' },
+			actNow: { lines: [], more: null, classes: 'rows-0' }
 		}
 	};
+}
+
+/** Fill the agenda paint rows from the agenda arrays, as the server does. Call after the agendas are final. */
+function paintAgendas(vm: Viewmodel): void {
+	vm.layout.morning.agenda = paintRows(vm.morning.agenda);
+	vm.layout.evening.agenda = paintRows(vm.evening.agenda);
 }
 
 const LONG = 'Extraordinarily long synthetic event name that keeps going well past any sensible width ';
@@ -222,7 +291,15 @@ export function buildFixture(variant: string | null): Viewmodel {
 			axisStart: '12A',
 			commuteIconPath: null,
 			tempAlerting: false,
-			aqiAlerting: false
+			aqiAlerting: false,
+			tempOut: '—',
+			tempIn: '—',
+			aqiOut: '—',
+			aqiIn: '—',
+			rainProb: '—',
+			rainCaption: 'chance of rain',
+			railParts: [],
+			agenda: []
 		};
 		vm.layout.evening = {
 			powerBars: [],
@@ -232,7 +309,25 @@ export function buildFixture(variant: string | null): Viewmodel {
 			gasTotal: null,
 			axisStart: '12A',
 			axisEnd: '12A',
-			overnightAlerting: false
+			overnightAlerting: false,
+			railParts: [],
+			heading: 'TOMORROW',
+			agenda: [],
+			overnightSize: ''
+		};
+		vm.layout.night = { tempsLine: '' };
+		vm.layout.ambient = {
+			temp: '—',
+			tempSize: '',
+			wind: '—',
+			windLabel: 'WIND',
+			humidity: '—',
+			humidityLabel: 'HUMIDITY',
+			inside: null,
+			condition: null,
+			nextLabel: 'NEXT',
+			next: null,
+			railParts: []
 		};
 	} else if (variant === 'actnow') {
 		vm.tiers.actNow = [
@@ -241,17 +336,32 @@ export function buildFixture(variant: string | null): Viewmodel {
 			{ id: 'a3', kind: 'humidity_high', text: 'Humidity high: basement 71%', place: 'basement' },
 			{ id: 'a4', kind: 'aqi', text: 'Air quality poor: AQI 156' }
 		];
-		vm.layout.compact = 4;
-		vm.layout.classes = 'screen compact compact-4';
+		vm.layout.actNow = actNowPaint(vm.tiers.actNow, vm.maxAlerts, vm.strings.moreAlertsTpl);
 		vm.layout.morning.aqiAlerting = true;
 		vm.layout.evening.overnightAlerting = true;
 		vm.evening.overnight.alert = true;
 		vm.night.closure = { text: 'Garage still open', open: true, names: 'Garage' };
+	} else if (variant === 'actnow1') {
+		vm.tiers.actNow = [{ id: 'a1', kind: 'radon', text: 'Radon elevated: 4.6 pCi/L' }];
+		vm.layout.actNow = actNowPaint(vm.tiers.actNow, vm.maxAlerts, vm.strings.moreAlertsTpl);
 	} else if (variant === 'emergency') {
 		vm.tiers.emergency = [
 			{ id: 'e1', kind: 'leak', text: 'Leak detected: garage', entity: 'binary_sensor.test_garage_leak', place: 'garage' },
 			{ id: 'e2', kind: 'smoke', text: 'Smoke detected: kitchen', entity: 'binary_sensor.test_kitchen_smoke', place: 'kitchen' }
 		];
+		vm.layout.emergency = emergencyPaint(vm.tiers.emergency);
+	} else if (variant === 'emergency8') {
+		vm.tiers.emergency = [
+			{ id: 'e1', kind: 'leak', text: 'Leak detected: garage', entity: 'binary_sensor.test_leak_garage', place: 'garage' },
+			{ id: 'e2', kind: 'leak', text: 'Leak detected: water meter', entity: 'binary_sensor.test_leak_meter', place: 'water meter' },
+			{ id: 'e3', kind: 'co', text: 'Carbon monoxide 31 ppm: upstairs', entity: 'sensor.test_co_upstairs', place: 'upstairs' },
+			{ id: 'e4', kind: 'smoke', text: 'Smoke detected: kitchen', entity: 'binary_sensor.test_smoke_kitchen', place: 'kitchen' },
+			{ id: 'e5', kind: 'smoke', text: 'Smoke detected: hallway outside the main bedroom', entity: 'binary_sensor.test_smoke_hall', place: 'hallway outside the main bedroom' },
+			{ id: 'e6', kind: 'leak', text: 'Leak detected: laundry room washing machine drain pan', entity: 'binary_sensor.test_leak_laundry', place: 'laundry room washing machine drain pan' },
+			{ id: 'e7', kind: 'co', text: 'Carbon monoxide 44 ppm: basement', entity: 'sensor.test_co_basement', place: 'basement' },
+			{ id: 'e8', kind: 'smoke', text: 'Smoke detected: attic', entity: 'binary_sensor.test_smoke_attic', place: 'attic' }
+		];
+		vm.layout.emergency = emergencyPaint(vm.tiers.emergency);
 	} else if (variant === 'long') {
 		vm.morning.countdown.name = `Alex — ${LONG}`;
 		vm.morning.agenda = [
@@ -288,7 +398,36 @@ export function buildFixture(variant: string | null): Viewmodel {
 		vm.night.closure = { text: `Still open: ${LONG}`, open: true, names: LONG };
 		vm.night.firstUp = `FIRST UP 6:45 · ${LONG}`;
 		vm.night.bird = { ...BIRD, name: `${BIRD.name} ${LONG}` };
-		vm.ambient.next = { text: `8:30 ${LONG}`, start: vm.generatedAt, allDay: false };
+		vm.ambient.tempOut = -12;
+		vm.ambient.next = { text: `8:30 AM · ${LONG}`, start: vm.generatedAt, allDay: false };
+
+		// Paint strings: very long in every field.
+		const L = vm.layout;
+		L.morning.tempOut = '-12°';
+		L.morning.tempIn = '104°';
+		L.morning.aqiOut = '999';
+		L.morning.aqiIn = '1234';
+		L.morning.rainProb = '100%';
+		L.morning.rainCaption = 'peaks 11pm and keeps going well past any sensible width';
+		L.morning.railParts = ['SUNRISE 10:59 AM and then some', 'SUNSET 12:59 PM and then some'];
+		L.evening.railParts = ['-12° INSIDE the very long synthetic room', '104° OUT in the very long synthetic yard'];
+		L.evening.heading = 'TOMORROW · WEDNESDAY AFTERNOON';
+		L.evening.overnightSize = 'xlong';
+		L.night.tempsLine = `-12° INSIDE${NBSP_DOT}104° OUTSIDE${NBSP_DOT}AND STILL GOING WELL PAST ANY SENSIBLE WIDTH`;
+		L.ambient = {
+			temp: '-12°',
+			tempSize: 'wide',
+			wind: '104 mph',
+			windLabel: 'WIND',
+			humidity: '100%',
+			humidityLabel: 'HUMIDITY',
+			inside: '-12° inside',
+			condition: 'Thunderstorms with heavy rain and gusty winds',
+			nextLabel: 'NEXT',
+			next: vm.ambient.next.text,
+			railParts: ['SUNRISE 10:59 AM and then some', 'SUNSET 12:59 PM and then some']
+		};
 	}
+	paintAgendas(vm);
 	return vm;
 }
