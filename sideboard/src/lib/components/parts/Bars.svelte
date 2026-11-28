@@ -5,6 +5,6 @@
 
 <div class="bars" class:water>
 	{#each values as pct, i (i)}
-		<div class="b" class:now={i === values.length - 1} style:height="{pct}%"></div>
+		<div class="b" style:height="{pct}%"></div>
 	{/each}
 </div>

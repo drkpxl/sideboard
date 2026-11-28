@@ -149,7 +149,7 @@ body { font-family: 'Work Sans', sans-serif; }
 .screen.compact-4 .m-footer { display: none; }
 
 /* Evening carries two cards plus two charts in its right column, so it needs
-   the same treatment — it had none before, and overflowed even a one-row band. */
+   the same treatment, it had none before, and overflowed even a one-row band. */
 .screen.compact .e-body { padding: 40px 65px; gap: 44px; }
 .screen.compact .e-left .rows { margin-top: 32px; gap: 22px; }
 .screen.compact .e-left .agenda-row .t { font-size: 52px; }
@@ -355,9 +355,9 @@ body { font-family: 'Work Sans', sans-serif; }
   border-radius: 2px 2px 0 0;
   min-height: 4px;
 }
-.bars .b.now { background: var(--walnut); }
+.bars .b:last-child { background: var(--walnut); } /* the last bar is "now" */
 .bars.water .b { background: var(--sage); }
-.bars.water .b.now { background: var(--walnut); }
+.bars.water .b:last-child { background: var(--walnut); }
 .axis {
   display: flex;
   justify-content: space-between;
@@ -605,7 +605,7 @@ body { font-family: 'Work Sans', sans-serif; }
 }
 
 
-/* offline hint — tiny, unobtrusive */
+/* offline hint, tiny, unobtrusive */
 .stale {
   position: absolute;
   bottom: 10px;
@@ -631,7 +631,7 @@ body { font-family: 'Work Sans', sans-serif; }
 .m-advice .text { -webkit-line-clamp: 3; }
 .e-prep .prep-text { -webkit-line-clamp: 3; }
 .e-card .sub { -webkit-line-clamp: 2; }
-.e-card .big { overflow: hidden; text-overflow: ellipsis; padding-bottom: .16em; margin-bottom: -.16em; }
+.e-card .big { overflow: hidden; text-overflow: ellipsis; padding-bottom: .2em; margin-bottom: -.2em; }
 .e-left { min-height: 0; }
 .e-prep { flex: none; }
 .m-foot-left > div:last-child, .m-commute-text {
@@ -644,3 +644,20 @@ body { font-family: 'Work Sans', sans-serif; }
 .n-cond { max-width: 1700px; text-align: center; }
 
 .m-foot-right { flex: 0 1 auto; min-width: 0; max-width: 45%; }
+
+/* v2 paint: the overnight headline is a weather warning and is never cut. The server
+   picks the size class from the text length ('' up to 18 characters keeps the 1.x
+   size, 'long' up to 30, 'xlong' beyond). Longer text steps the type down and wraps. */
+.screen .e-card .big.long,
+.screen .e-card .big.xlong {
+  white-space: normal;
+  text-overflow: clip;
+  overflow-wrap: anywhere;
+  line-height: 1.1;
+}
+.screen .e-card .big.long { font-size: 58px; }
+.screen .e-card .big.xlong { font-size: 40px; }
+
+/* The rain caption is server text of unknown length: one line, so the tile keeps its 1.x height
+   and the value above it is never pushed out. */
+.tile .cap.rain-cap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

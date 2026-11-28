@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Morning screen. Props: `{ vm: Viewmodel }`.
-	 * Hero block: the countdown (`.m-countdown`). Act now (`vm.tiers.actNow`) replaces it
+	 * Hero block: the countdown (`.m-countdown`). Act now (`vm.layout.actNow.lines`) replaces it
 	 * with `ActNowHero` in the same grid cell.
 	 */
 	import type { Viewmodel } from '#lib/types.ts';
@@ -17,12 +17,8 @@
 	const m = $derived(vm.morning);
 	const paint = $derived(vm.layout.morning);
 	const S = $derived(vm.strings);
-	const railParts = $derived([
-		clockText(vm, true),
-		...(vm.rail.sunrise ? [`${S.sunrise} ${vm.rail.sunrise}`] : []),
-		...(vm.rail.sunset ? [`${S.sunset} ${vm.rail.sunset}`] : [])
-	]);
-	const acting = $derived(vm.tiers.actNow.length > 0);
+	const railParts = $derived([clockText(vm, true), ...paint.railParts]);
+	const acting = $derived(vm.layout.actNow.lines.length > 0);
 </script>
 
 <div class="{vm.layout.classes} morning">
@@ -42,7 +38,7 @@
 		{/if}
 		<div class="card m-agenda">
 			<div class="sec-label">{S.thenToday}</div>
-			<AgendaRows rows={m.agenda} allDay={S.allDay} empty={S.nothingElse} />
+			<AgendaRows rows={paint.agenda} empty={S.nothingElse} />
 		</div>
 		<div class="m-advice">
 			<div class="sec-label">{S.takeWithYou}</div>
@@ -52,22 +48,22 @@
 			<div class="tile" class:alerting={paint.tempAlerting}>
 				<div class="cap top">{S.temperature}</div>
 				<div class="pair">
-					<div class="stack"><div class="v num">{m.temperature.out ?? '—'}°</div><div class="cap">{S.outside}</div></div>
-					<div class="stack"><div class="v num dim">{m.temperature.in ?? '—'}°</div><div class="cap">{S.inside}</div></div>
+					<div class="stack"><div class="v num">{paint.tempOut}</div><div class="cap">{S.outside}</div></div>
+					<div class="stack"><div class="v num dim">{paint.tempIn}</div><div class="cap">{S.inside}</div></div>
 				</div>
 			</div>
 			<div class="tile" class:alerting={paint.aqiAlerting}>
 				<div class="cap top">{S.airQuality}</div>
 				<div class="pair">
-					<div class="stack"><div class="v num">{m.aqi.out ?? '—'}</div><div class="cap">{S.outside}</div></div>
-					<div class="stack"><div class="v num dim">{m.aqi.in ?? '—'}</div><div class="cap">{S.inside}</div></div>
+					<div class="stack"><div class="v num">{paint.aqiOut}</div><div class="cap">{S.outside}</div></div>
+					<div class="stack"><div class="v num dim">{paint.aqiIn}</div><div class="cap">{S.inside}</div></div>
 				</div>
 			</div>
 			<div class="tile">
 				<div class="cap top">{S.rainToday}</div>
 				<div class="stack">
-					<div class="v num">{m.rain.prob != null ? `${m.rain.prob}%` : '—'}</div>
-					<div class="cap">{m.rain.peak ? `${S.peaks} ${m.rain.peak}` : S.chanceOfRain}</div>
+					<div class="v num">{paint.rainProb}</div>
+					<div class="cap rain-cap">{paint.rainCaption}</div>
 				</div>
 			</div>
 			<div class="tile power">
@@ -76,7 +72,7 @@
 					<div class="total num">{paint.powerTotal}<small>{m.power.unit}</small></div>
 				</div>
 				<Bars values={paint.powerBars} />
-				<div class="axis"><span>{paint.axisStart}</span><span>{paint.powerNow ?? ''}</span></div>
+				<div class="axis"><span>{paint.axisStart}</span><span>{#if paint.powerNow}{paint.powerNow}{/if}</span></div>
 			</div>
 		</div>
 	</div>
