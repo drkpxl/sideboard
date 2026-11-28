@@ -47,6 +47,17 @@ Rules for the top two tiers:
 
 Starting point is the signage rule of thumb, one inch of letter height per ten feet of viewing distance. Final sizes are set by eye: a sizing page puts the ambient layout on the tablet at a few scales, and a person standing where they normally stand picks the one that reads right. The chosen scale is a config value.
 
+## Light client
+
+The tablet is a low-memory device, so the server does the work and the tablet only paints.
+
+- Every value, string and format comes from the server. So does the choice of screen and any layout variant. The page never derives data, measures text or picks a layout.
+- The first paint is server-rendered with real data.
+- The page hydrates, applies updates from one event stream, ticks a clock, scales the stage, and plays the chime and alarm. Nothing else.
+- Animation is CSS only, on opacity and transform: a crossfade between screens, the emergency pulse, the hourly burn-in shift.
+- No client libraries beyond Svelte. No chart or date library.
+- Budgets, enforced by `scripts/verify.sh`: 100 KB of client JavaScript gzipped, 600 DOM nodes per screen.
+
 ## Architecture
 
 ```text
@@ -122,7 +133,9 @@ Also:
 
 ## Kiosk app
 
-No dependency on any one kiosk app or on paid features. Whichever app is used must:
+The reference install uses [Webview Kiosk](https://github.com/nktnet1/webview-kiosk). It can let a page play sound without a tap, which the alarm needs, it sets brightness, and it takes commands and settings over MQTT with Home Assistant discovery, so Home Assistant can dim the screen at night. Some lighter kiosk apps never allow sound without a tap: check with the `/probe` page.
+
+There is no dependency on any one kiosk app or on paid features. Whichever app is used must:
 
 1. Play audio without a tap, for the alarm and the chime.
 2. Keep the screen on, and allow full brightness during an emergency.
@@ -164,6 +177,5 @@ docs/
 
 ## Open questions
 
-1. Which kiosk app, from the four requirements above.
-2. Which model runs the editor, and whether it runs as a scheduled Hermes job or through the API server. Both decided by phase 0.
-3. How the Hermes side is packaged for other people: a profile distribution, a skill, or both.
+1. Which model runs the editor, and whether it runs as a scheduled Hermes job or through the API server. Both decided by phase 0.
+2. How the Hermes side is packaged for other people: a profile distribution, a skill, or both.

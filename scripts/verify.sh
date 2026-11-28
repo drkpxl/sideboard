@@ -81,6 +81,28 @@ else
   bad "screens skipped, no build"
 fi
 
+step "light client budgets"
+if [ "$built" = 1 ] && [ -d sideboard/build/client ]; then
+  js_gz="$(find sideboard/build/client -name '*.js' -print0 | xargs -0 cat | gzip -c | wc -c | tr -d ' ')"
+  [ "$js_gz" -le 102400 ] && ok "client JavaScript is $js_gz bytes gzipped (limit 102400)" || bad "client JavaScript is $js_gz bytes gzipped (limit 102400)"
+else
+  bad "client JavaScript budget skipped, no build"
+fi
+banned="$(grep -rnE 'requestAnimationFrame|backdrop-filter|filter:[[:space:]]*blur' sideboard/src 2>/dev/null | grep -v '\.test\.' || true)"
+[ -z "$banned" ] && ok "no requestAnimationFrame, backdrop-filter or blur in sideboard/src" || { bad "banned animation or filter in sideboard/src"; printf '%s\n' "$banned" | head -10 | sed 's/^/         /'; }
+if [ -f notes/shots/metrics.json ]; then
+  run "each board screen is 600 DOM nodes or fewer" node -e '
+    const m = JSON.parse(require("fs").readFileSync("notes/shots/metrics.json", "utf8"));
+    let bad = 0;
+    for (const s of ["morning", "evening", "night", "ambient", "emergency", "act-now"]) {
+      const n = m[s] && m[s].domNodes;
+      if (typeof n !== "number" || n > 600) { console.log(s + ": domNodes " + n); bad++; }
+    }
+    process.exit(bad ? 1 : 0);'
+else
+  bad "notes/shots/metrics.json is missing"
+fi
+
 step "working tree"
 [ -z "$(git status --porcelain)" ] && ok "clean, everything committed" || { bad "uncommitted changes"; git status --porcelain | head -15 | sed 's/^/         /'; }
 
