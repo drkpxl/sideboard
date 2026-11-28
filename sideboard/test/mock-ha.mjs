@@ -9,7 +9,10 @@
 // for any free port: the line names the port). "Now" is SIDEBOARD_NOW (ISO instant)
 // or the real clock. Any bearer token is accepted, a missing one gets 401 like real
 // HA. MOCK_HA_LOG=1 logs each request to stderr. GET /__mock/requests lists what was
-// served and what was unknown; an unknown path answers 404 with a JSON body.
+// served, what was unknown and what was a bad request; an unknown path answers 404 with a
+// JSON body. Like real HA, the two service calls that return data (weather.get_forecasts,
+// todo.get_items) answer 400 unless the query has return_response, and the request is
+// listed under "bad".
 
 import http from 'node:http';
 import {
@@ -52,6 +55,7 @@ const LOG = process.env.MOCK_HA_LOG === '1';
 
 const counts = {};      // "METHOD /path" -> successful (200) hits
 const unknown = [];     // unique "METHOD /path", in first-seen order
+const bad = [];         // "METHOD /path?query: why", one per request refused as malformed
 const recent = [];      // last 500 "METHOD /path?query"
 let unauthorized = 0;
 
@@ -84,7 +88,7 @@ const server = http.createServer(async (req, res) => {
   if (u.pathname === '/__mock/requests') {
     json(res, 200, {
       scenario, now: new Date(nowMs).toISOString(),
-      served: Object.keys(counts), counts, unknown, unauthorized, recent,
+      served: Object.keys(counts), counts, unknown, bad, unauthorized, recent,
     });
     return;
   }
@@ -103,6 +107,14 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
+  // Real HA answers 400 to a service call that returns data when return_response is missing.
+  const needsReturnResponse = () => {
+    if (u.searchParams.has('return_response')) return false;
+    bad.push(`${req.method} ${u.pathname}${u.search}: missing return_response`);
+    json(res, 400, { message: `mock-ha: ${u.pathname} requires return_response in the query string` });
+    return true;
+  };
+
   try {
     const p = u.pathname;
     if (req.method === 'GET' && p === '/api/config') return json(res, 200, apiConfig());
@@ -119,6 +131,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && p === '/api/services/weather/get_forecasts') {
+      if (needsReturnResponse()) return;
       const body = await readBody(req);
       const known = world.entities[body.entity_id] && String(body.entity_id).startsWith('weather.');
       const list = known ? forecast(world, body.type) : null;
@@ -127,6 +140,7 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === 'POST' && p === '/api/services/todo/get_items') {
+      if (needsReturnResponse()) return;
       const body = await readBody(req);
       const items = todoItems(world, body.entity_id, body.status);
       if (!items) return notFound(`no todo entity ${body.entity_id}`);

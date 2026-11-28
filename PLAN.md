@@ -1,6 +1,6 @@
 # Sideboard 2 plan
 
-Status: planning. Nothing in this document is built yet. Work happens on the `v2` branch. `main` stays the shipping 1.x add-on, because installed add-ons update from it.
+Status: phase 1 is built on the `v2` branch as a beta. Phases 2 to 5 are planned. Work happens on the `v2` branch. `main` stays the shipping 1.x add-on, because installed add-ons update from it.
 
 ## Goal
 

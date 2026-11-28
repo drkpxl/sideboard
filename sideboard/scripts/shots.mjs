@@ -13,14 +13,17 @@
 // (<out> defaults to <repo root>/notes/shots. With --only, the named pages are merged into an
 // existing metrics.json.)
 //
-// A page fails when the document overflows the viewport in either direction, renders no text,
-// logs a console error or throws, or breaks its own assertion. A failure never stops the other
-// pages. Warnings are printed and do not fail.
+// A page fails when the navigation answers anything but 200, the document overflows the viewport
+// in either direction, renders no text, logs a console error or throws, or breaks its own
+// assertion. The four screen pages (morning, evening, night, ambient) each assert that an element
+// with the matching data-screen value is visible and that no element with another value is.
+// A failure never stops the other pages. Warnings are printed and do not fail.
 //
 // Exit codes: 0 every page passed. 1 at least one page failed (or a bad option, or an
 // environment problem such as the mock not starting). 2 the build, the mock or the config is missing.
 // Every process and the browser are stopped on every exit, including Ctrl-C.
-// It never reaches the real Home Assistant: HA_URL is always the mock on 127.0.0.1.
+// It never reaches the real Home Assistant: HA_URL is always the mock on 127.0.0.1. The mock and
+// the app run with TZ=UTC, so a wrong use of the machine's time zone would show.
 
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
@@ -42,9 +45,9 @@ const SETTLE_MS = 1200;
 
 /** The eight pages. `check` returns a short note when it passes and throws when it does not. */
 const PAGES = [
-  { name: 'morning', scenario: 'baseline', path: '/?screen=morning' },
-  { name: 'evening', scenario: 'baseline', path: '/?screen=evening' },
-  { name: 'night', scenario: 'baseline', path: '/?screen=night' },
+  { name: 'morning', scenario: 'baseline', path: '/?screen=morning', check: (page) => checkScreen(page, 'morning') },
+  { name: 'evening', scenario: 'baseline', path: '/?screen=evening', check: (page) => checkScreen(page, 'evening') },
+  { name: 'night', scenario: 'baseline', path: '/?screen=night', check: (page) => checkScreen(page, 'night') },
   { name: 'ambient', scenario: 'baseline', path: '/', check: checkAmbient },
   { name: 'emergency', scenario: 'emergency-multi', path: '/', check: checkEmergency },
   { name: 'act-now', scenario: 'actnow-multi', path: '/', check: checkActNow },
@@ -98,7 +101,7 @@ let browser = null;
 function start(label, args, env) {
   const child = spawn(process.execPath, args, {
     cwd: ROOT,
-    env: { ...process.env, ...env },
+    env: { ...process.env, TZ: 'UTC', ...env },
     stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.label = label;
@@ -213,9 +216,25 @@ const visible = (page, sel) => page.evaluate((s) => {
   return { shown, text: (el.innerText || '').trim() };
 }, sel);
 
+/** The screen named is visible and no other screen is. Returns a short note, or throws. */
+async function checkScreen(page, name) {
+  const found = await page.evaluate(() => [...document.querySelectorAll('[data-screen]')].map((el) => {
+    const r = el.getBoundingClientRect();
+    const st = getComputedStyle(el);
+    const shown = r.width > 0 && r.height > 0 && st.visibility !== 'hidden' && st.display !== 'none' && Number(st.opacity) > 0;
+    return { value: el.getAttribute('data-screen'), shown };
+  }));
+  const shownValues = [...new Set(found.filter((f) => f.shown).map((f) => f.value))];
+  if (!shownValues.includes(name)) {
+    throw new Error(`[data-screen="${name}"] is not visible (visible data-screen values: ${shownValues.join(', ') || 'none'}; present: ${found.length})`);
+  }
+  const others = shownValues.filter((v) => v !== name);
+  if (others.length > 0) throw new Error(`another screen is visible besides "${name}": ${others.map((v) => `[data-screen="${v}"]`).join(', ')}`);
+  return `data-screen ${name}`;
+}
+
 async function checkAmbient(page) {
-  const screen = await visible(page, '[data-screen="ambient"]');
-  if (!screen || !screen.shown) throw new Error('[data-screen="ambient"] is not visible');
+  await checkScreen(page, 'ambient');
   const hero = await visible(page, '[data-screen="ambient"] .hero');
   if (!hero || !hero.shown) throw new Error('the ambient hero is not visible');
   if (!/\d/.test(hero.text)) throw new Error(`the ambient hero shows no number: "${hero.text}"`);
@@ -295,7 +314,8 @@ async function render(context, base, def) {
 
   const result = { name: def.name, overflow: null, textLength: 0, domNodes: null, jsHeapBytes: null, note: '', problems, warnings, shot: false };
   try {
-    await page.goto(base + def.path, { waitUntil: 'load' });
+    const response = await page.goto(base + def.path, { waitUntil: 'load' });
+    if (!response || response.status() !== 200) problems.push(`navigation answered HTTP ${response ? response.status() : 'none'}, not 200`);
     await page.evaluate(() => document.fonts.ready.then(() => true));
     await page.waitForTimeout(SETTLE_MS);
 

@@ -11,6 +11,9 @@
 // polls both /api/viewmodel until the 1.x keys are deep-equal. Exit 0 only when all
 // six comparisons pass. Exit 2 when the build is missing. Every process it starts is
 // stopped (SIGTERM, then SIGKILL), including on failure and Ctrl-C.
+// A comparison also fails when a compared key is missing (undefined) on either side, and
+// when the mock saw a bad request (a service call without return_response). Every child
+// runs with TZ=UTC, so code that wrongly used the machine's zone would show as a difference.
 // Only 127.0.0.1 is used: HA_URL always points at the mock.
 
 import { spawn } from 'node:child_process';
@@ -67,7 +70,7 @@ const children = new Set();
 
 function start(label, args, env) {
   const child = spawn(process.execPath, args, {
-    cwd: ROOT, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'],
+    cwd: ROOT, env: { ...process.env, TZ: 'UTC', ...env }, stdio: ['ignore', 'pipe', 'pipe'],
   });
   child.label = label;
   child.log = '';
@@ -122,6 +125,10 @@ function diffLeaves(a, b, at = '') {
   }
   return Object.is(a, b) || JSON.stringify(a) === JSON.stringify(b) ? [] : [{ path: at, a, b }];
 }
+
+/** The compared keys that are undefined in a viewmodel. A key missing on both sides would
+ *  otherwise compare equal. */
+const missingKeys = vm => KEYS.filter(k => vm?.[k] === undefined);
 
 const pick = vm => Object.fromEntries(KEYS.map(k => [k, vm?.[k]]));
 
@@ -184,7 +191,8 @@ async function compare(run, instantName, nowIso, secondIsLegacy) {
 
       if (a.body && b.body) {
         last = [a.body, b.body];
-        const equal = diffLeaves(pick(a.body), pick(b.body)).length === 0 && a.body.haOk === true && b.body.haOk === true;
+        const absent = missingKeys(a.body).length > 0 || missingKeys(b.body).length > 0;
+        const equal = !absent && diffLeaves(pick(a.body), pick(b.body)).length === 0 && a.body.haOk === true && b.body.haOk === true;
         if (equal) {
           const seen = await getJson(`http://127.0.0.1:${haPort}/__mock/requests`).then(r => r.body).catch(() => null);
           const counts = seen?.counts || {};
@@ -193,8 +201,8 @@ async function compare(run, instantName, nowIso, secondIsLegacy) {
           if (!missing.length) {
             stableSince ||= Date.now();
             if (Date.now() - stableSince >= 1500) {
-              if (seen.unknown.length || seen.unauthorized) {
-                return finish({ ok: false, message: `viewmodels agree but the mock saw unknown paths: ${JSON.stringify(seen.unknown)} (unauthorized: ${seen.unauthorized})` });
+              if (seen.unknown.length || seen.unauthorized || seen.bad?.length) {
+                return finish({ ok: false, message: `viewmodels agree but the mock saw unknown paths: ${JSON.stringify(seen.unknown)} (unauthorized: ${seen.unauthorized}), bad requests: ${JSON.stringify(seen.bad ?? [])}` });
               }
               return finish({ ok: true, message: `${Object.keys(counts).length} request paths, 0 unknown` });
             }
@@ -208,9 +216,11 @@ async function compare(run, instantName, nowIso, secondIsLegacy) {
     let message = `no agreement within ${TIMEOUT / 1000}s (${note})`;
     if (last) {
       const leaves = diffLeaves(pick(last[0]), pick(last[1]));
+      const absent = [0, 1].map(i => [sides[i][2], missingKeys(last[i])]).filter(([, ks]) => ks.length);
+      if (absent.length) message += '\n  missing key(s), compared as failures: ' + absent.map(([n, ks]) => `${n} has no ${ks.join(', ')}`).join('; ');
       message += leaves.length
         ? `\n  ${leaves.length} differing leaf(s):\n` + leaves.map(l => `    ${l.path}\n      ${sides[0][2]}: ${show(l.a)}\n      ${sides[1][2]}: ${show(l.b)}`).join('\n')
-        : '\n  viewmodels equal at the end, but the request check did not settle (see note above)';
+        : absent.length ? '' : '\n  viewmodels equal at the end, but the request check did not settle (see note above)';
     } else {
       message += `\n  ${sides[1][2]} log tail:\n${sides[1][0].log.slice(-600)}`;
     }
