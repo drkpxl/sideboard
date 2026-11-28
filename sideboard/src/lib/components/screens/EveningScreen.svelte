@@ -30,10 +30,10 @@
 			<div class="e-left">
 				<div class="sec-label">{paint.heading}</div>
 				<AgendaRows rows={paint.agenda} empty={S.nothingScheduled} />
-				{#if e.prep}
+				{#if paint.prep}
 					<div class="e-prep">
 						<div class="sec-label">{S.beforeBed}</div>
-						<div class="prep-text">{e.prep}</div>
+						<div class="prep-text">{paint.prep}</div>
 					</div>
 				{:else if e.bird}
 					<div class="e-prep bird-card"><BirdCard bird={e.bird} label={S.latestBird} variant="evening" /></div>

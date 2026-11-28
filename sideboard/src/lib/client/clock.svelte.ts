@@ -102,8 +102,3 @@ export function countdownText(vm: Viewmodel): string {
 		? fill(vm.strings.inHmTpl, { h: Math.floor(mins / 60), m: mins % 60 })
 		: fill(vm.strings.inMinTpl, { m: mins });
 }
-
-/** The `dataOldTpl` text for a stream that has been quiet this many ms. Used by the stale note. */
-export function dataOldText(vm: Viewmodel, ageMs: number): string {
-	return fill(vm.strings.dataOldTpl, { m: Math.round(ageMs / 60000) });
-}

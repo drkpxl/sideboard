@@ -42,7 +42,7 @@
 		</div>
 		<div class="m-advice">
 			<div class="sec-label">{S.takeWithYou}</div>
-			<div class="text">{m.advice}</div>
+			<div class="text">{paint.advice}</div>
 		</div>
 		<div class="m-stats">
 			<div class="tile" class:alerting={paint.tempAlerting}>
@@ -76,11 +76,11 @@
 			</div>
 		</div>
 	</div>
-	<div class="m-footer" class:empty={!m.bins && !m.commute && !m.bird}>
+	<div class="m-footer" class:empty={!paint.bins && !m.commute && !m.bird}>
 		<div class="m-foot-left">
-			{#if m.bins}
+			{#if paint.bins}
 				<div class="dot"></div>
-				<div>{m.bins}</div>
+				<div>{paint.bins}</div>
 			{:else if m.commute}
 				<div class="m-commute">
 					{#if paint.commuteIconPath}

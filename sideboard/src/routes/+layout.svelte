@@ -3,7 +3,7 @@
 	 * Root layout: the one place the app's client jobs start.
 	 * - the viewmodel store and the single event stream
 	 * - the 15 second clock tick, the stage scaling and its listeners
-	 * - the 04:10 nightly reload
+	 * - the 04:10 nightly reload, only while the stream is open (retried every 5 minutes)
 	 * Everything is stopped when the layout is destroyed.
 	 */
 	import '#lib/components/board.css';
@@ -28,12 +28,19 @@
 	onMount(() => {
 		const stops = [clock.start(), stage.start(), board.start()];
 
-		// Reload nightly at 04:10 device time, for kiosk hygiene.
+		// Reload nightly at 04:10 device time, for kiosk hygiene. A reload while the server is down
+		// would leave the kiosk on the browser's error page, so reload only while the stream is
+		// open, and otherwise try again every 5 minutes. One timeout at a time.
+		let reload: ReturnType<typeof setTimeout>;
+		const attempt = () => {
+			if (board.streamOpenedAt !== null) location.reload();
+			else reload = setTimeout(attempt, 5 * 60_000);
+		};
 		const now = new Date();
 		const at = new Date(now);
 		at.setHours(4, 10, 0, 0);
 		if (at <= now) at.setDate(at.getDate() + 1);
-		const reload = setTimeout(() => location.reload(), at.getTime() - now.getTime());
+		reload = setTimeout(attempt, at.getTime() - now.getTime());
 
 		return () => {
 			clearTimeout(reload);

@@ -12,6 +12,7 @@
 	let { vm }: { vm: Viewmodel } = $props();
 
 	const n = $derived(vm.night);
+	const paint = $derived(vm.layout.night);
 	const S = $derived(vm.strings);
 	const acting = $derived(vm.layout.actNow.lines.length > 0);
 </script>
@@ -22,9 +23,9 @@
 			<div class="hero-slot n-hero"><ActNowHero {vm} /></div>
 		{:else}
 			<div class="n-clock num">{clockText(vm, false)}</div>
-			<div class="n-temps">{vm.layout.night.tempsLine}</div>
+			<div class="n-temps">{paint.tempsLine}</div>
 		{/if}
-		{#if n.condition}<div class="n-cond">{n.condition}</div>{/if}
+		{#if paint.condition}<div class="n-cond">{paint.condition}</div>{/if}
 		{#if n.closure}<div class="n-closure" class:open={n.closure.open}>{n.closure.text}</div>{/if}
 		{#if n.bird}<BirdCard bird={n.bird} label={S.latestBird} variant="night" />{/if}
 		{#if n.firstUp}<div class="n-first">{n.firstUp}</div>{/if}

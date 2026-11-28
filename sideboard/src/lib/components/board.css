@@ -611,15 +611,6 @@ body { font-family: 'Work Sans', sans-serif; }
 }
 
 
-/* offline hint, tiny, unobtrusive */
-.stale {
-  position: absolute;
-  bottom: 10px;
-  right: 16px;
-  font-size: 18px;
-  color: var(--caption);
-  opacity: .7;
-}
 /* v2 additions */
 .tile .cap.top { margin-bottom: auto; }
 .tile.power .head .cap { width: min-content; }
