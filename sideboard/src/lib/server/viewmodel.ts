@@ -1,10 +1,10 @@
 /**
  * The viewmodel: every 1.x key built exactly as `buildViewmodel` did in
- * `legacy/server.js`, plus the four v2 keys. `screen` is real. `ambient`,
- * `tiers` and `layout` are typed placeholders at the bottom of this file that
- * row R6 replaces in wave 3.
+ * `legacy/server.js`, plus the four v2 keys: `ambient` (ambient.ts), `tiers`
+ * (tiers/index.ts), `screen` and `layout` (layout.ts).
  */
 
+import { buildAmbient, emptyAmbient } from '#lib/server/ambient.ts';
 import { now } from '#lib/server/clock.ts';
 import { getConfig } from '#lib/server/config.ts';
 import {
@@ -27,16 +27,18 @@ import {
 	tomorrowCard
 } from '#lib/server/derive.ts';
 import { getClientStrings, getHour12, getLang, getLocale } from '#lib/server/i18n.ts';
-import { S, ent, getCalTomorrow, getHaMeta, getTz } from '#lib/server/state.ts';
-import { addDays, fmtClock, fmtDateLine, zonedParts } from '#lib/server/time.ts';
-import type {
-	Ambient,
-	Layout,
-	LegacyViewmodel,
-	Screen,
-	Tiers,
-	Viewmodel
-} from '#lib/types.ts';
+import { buildLayout, emptyLayout } from '#lib/server/layout.ts';
+import {
+	S,
+	ent,
+	getCalTomorrow,
+	getNwsAlerts,
+	getStates,
+	getTz
+} from '#lib/server/state.ts';
+import { computeTiers } from '#lib/server/tiers/index.ts';
+import { addDays, fmtClock, zonedParts } from '#lib/server/time.ts';
+import type { Ambient, Layout, LegacyViewmodel, Screen, Tiers, Viewmodel } from '#lib/types.ts';
 
 function hhmmToMin(s: string): number {
 	const [h, m] = s.split(':').map(Number);
@@ -74,7 +76,7 @@ function sunTimes(): { sunrise: string | null; sunset: string | null } {
 }
 
 /** The 1.x keys, in the 1.x order. */
-function buildLegacy(): LegacyViewmodel {
+export function buildLegacy(): LegacyViewmodel {
 	const C = getConfig();
 	const L = getLang();
 	const outdoorTemp = outdoorNow().temp;
@@ -161,14 +163,57 @@ function buildLegacy(): LegacyViewmodel {
 	};
 }
 
+/**
+ * The Emergency and Act now tiers from the current state. A throw gives empty
+ * tiers and one log line, never a failed frame. Empty before the first
+ * successful states poll.
+ */
+export function buildTiers(): Tiers {
+	// Before the first states poll the entity map is empty, and every sensor would read "not found".
+	if (!S.haOk) return { emergency: [], actNow: [] };
+	try {
+		return computeTiers(getStates(), getConfig(), now(), {
+			tz: getTz(),
+			// The table's own tag ('en-US', 'es-MX'): the language the rest of the viewmodel speaks.
+			language: getLang().locale,
+			hour12: getHour12(),
+			nwsAlerts: getNwsAlerts().map((a) => ({ event: a.event, ends: a.ends ?? null }))
+		});
+	} catch (err) {
+		console.error('tiers failed:', err);
+		return { emergency: [], actNow: [] };
+	}
+}
+
+function safeAmbient(): Ambient {
+	try {
+		return buildAmbient();
+	} catch (err) {
+		console.error('ambient failed:', err);
+		return emptyAmbient();
+	}
+}
+
+function safeLayout(legacy: LegacyViewmodel, ambient: Ambient, tiers: Tiers): Layout {
+	try {
+		return buildLayout(legacy, ambient, tiers);
+	} catch (err) {
+		console.error('layout failed:', err);
+		return emptyLayout();
+	}
+}
+
 /** Build a fresh viewmodel from the current state, config and clock. */
 export function buildViewmodel(): Viewmodel {
+	const legacy = buildLegacy();
+	const ambient = safeAmbient();
+	const tiers = buildTiers();
 	return {
-		...buildLegacy(),
-		ambient: placeholderAmbient(),
-		tiers: placeholderTiers(),
+		...legacy,
+		ambient,
+		tiers,
 		screen: screen(),
-		layout: placeholderLayout()
+		layout: safeLayout(legacy, ambient, tiers)
 	};
 }
 
@@ -220,86 +265,6 @@ export function resetViewmodel(): void {
 	lastJson = null;
 }
 
-// ------------------------------------------------- placeholders (R6 swaps)
-// Each v2 key is built by exactly one function below.
-
-/** PLACEHOLDER (row R6 replaces): null numbers, the right units. */
-export function placeholderAmbient(): Ambient {
-	const m = getHaMeta();
-	return {
-		tempOut: null,
-		humidity: null,
-		windSpeed: null,
-		windUnit: m.windUnit,
-		tempUnit: m.tempUnit,
-		tempIn: null,
-		condition: null,
-		next: null
-	};
-}
-
-/** PLACEHOLDER (row R6 replaces with `computeTiers`). */
-export function placeholderTiers(): Tiers {
-	return { emergency: [], actNow: [] };
-}
-
-/** PLACEHOLDER (row R6 replaces): `dateLine` and `uiScale` are real, the rest is empty. */
-export function placeholderLayout(): Layout {
-	return {
-		compact: 0,
-		classes: 'screen',
-		uiScale: getConfig().uiScale,
-		dateLine: fmtDateLine(now()),
-		morning: {
-			powerBars: [],
-			powerTotal: '',
-			powerNow: null,
-			axisStart: '',
-			commuteIconPath: null,
-			tempAlerting: false,
-			aqiAlerting: false,
-			tempOut: '—',
-			tempIn: '—',
-			aqiOut: '—',
-			aqiIn: '—',
-			rainProb: '—',
-			rainCaption: '',
-			railParts: [],
-			agenda: []
-		},
-		evening: {
-			powerBars: [],
-			waterBars: [],
-			powerTotal: '',
-			waterTotal: '',
-			gasTotal: null,
-			axisStart: '',
-			axisEnd: '',
-			overnightAlerting: false,
-			railParts: [],
-			heading: '',
-			agenda: [],
-			overnightSize: ''
-		},
-		night: { tempsLine: '' },
-		ambient: {
-			temp: '—',
-			tempSize: '',
-			wind: '—',
-			windLabel: '',
-			humidity: '—',
-			humidityLabel: '',
-			inside: null,
-			condition: null,
-			nextLabel: '',
-			next: null,
-			railParts: []
-		},
-		emergency: { classes: 'rows-0' },
-		actNow: { lines: [], more: null, classes: 'rows-0' }
-	};
-}
-
 // ------------------------------------------------------------ the fallback
 
 /**
@@ -347,9 +312,9 @@ function fallbackViewmodel(): Viewmodel {
 	};
 	return {
 		...base,
-		ambient: placeholderAmbient(),
-		tiers: placeholderTiers(),
+		ambient: emptyAmbient(),
+		tiers: { emergency: [], actNow: [] },
 		screen: 'night',
-		layout: placeholderLayout()
+		layout: safeLayout(base, emptyAmbient(), { emergency: [], actNow: [] })
 	};
 }

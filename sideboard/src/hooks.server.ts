@@ -1,6 +1,8 @@
-import type { ServerInit } from '@sveltejs/kit/hooks';
+import type { Handle, ServerInit } from '@sveltejs/kit/hooks';
 import { startBackend, stopPolling } from '#lib/server/pollers.ts';
 import { closeAll } from '#lib/server/sse.ts';
+import { safeLangTag } from '#lib/server/page-lang.ts';
+import { getViewmodel } from '#lib/server/viewmodel.ts';
 
 const SHUTDOWN_KEY = Symbol.for('sideboard.shutdown');
 const g = globalThis as unknown as Record<symbol, boolean | undefined>;
@@ -35,3 +37,13 @@ export const init: ServerInit = () => {
 	registerShutdown();
 	void startBackend();
 };
+
+/**
+ * Fills the `%sideboard.lang%` placeholder in `app.html` with the viewmodel's
+ * language tag, so the first paint carries the right `lang` attribute.
+ */
+export const handle: Handle = ({ event, resolve }) =>
+	resolve(event, {
+		transformPageChunk: ({ html }) =>
+			html.replace('%sideboard.lang%', safeLangTag(getViewmodel().locale))
+	});

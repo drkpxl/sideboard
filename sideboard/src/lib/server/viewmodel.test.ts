@@ -1,17 +1,22 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { S } from '#lib/server/state.ts';
+import { computeTiers } from '#lib/server/tiers/index.ts';
 import {
+	buildLegacy,
 	buildViewmodel,
 	getViewmodel,
 	getViewmodelJson,
+	buildTiers,
 	isReady,
-	placeholderAmbient,
-	placeholderLayout,
-	placeholderTiers,
 	refreshViewmodel,
 	screen
 } from '#lib/server/viewmodel.ts';
 import { calEvent, forecast, haState, putStates, setup, teardown } from '#lib/server/test-helpers.ts';
+
+vi.mock('#lib/server/tiers/index.ts', async (importOriginal) => {
+	const mod = await importOriginal<typeof import('#lib/server/tiers/index.ts')>();
+	return { ...mod, computeTiers: vi.fn(mod.computeTiers) };
+});
 
 afterEach(teardown);
 
@@ -153,34 +158,84 @@ describe('buildViewmodel', () => {
 	});
 });
 
-describe('v2 placeholders (row R6 replaces them)', () => {
-	it('ambient has null numbers and the HA units', () => {
-		setup({ metric: true, windUnit: 'km/h' });
-		expect(placeholderAmbient()).toEqual({
-			tempOut: null,
-			humidity: null,
-			windSpeed: null,
-			windUnit: 'km/h',
-			tempUnit: '°C',
-			tempIn: null,
-			condition: null,
-			next: null
+describe('the four v2 keys', () => {
+	it('tiers come from computeTiers with the HA zone, the language and the clock style', () => {
+		setup({ now: '2026-03-11T19:00:00Z' });
+		S.haOk = true;
+		putStates(haState('binary_sensor.test_leak_garage', 'on'));
+		const t = buildViewmodel().tiers;
+		expect(t.emergency).toHaveLength(1);
+		expect(t.emergency[0]).toMatchObject({ kind: 'leak', place: 'garage', text: 'Leak detected: garage' });
+		setup({ now: '2026-03-11T19:00:00Z', config: { language: 'es' } });
+		S.haOk = true;
+		putStates(haState('binary_sensor.test_leak_garage', 'on'));
+		expect(buildTiers().emergency[0].text).toBe('Fuga detectada: garage');
+	});
+
+	it('passes the direct NWS poll to the tiers', () => {
+		setup({ now: '2026-03-11T19:00:00Z' });
+		S.haOk = true;
+		S.nwsAlerts = [{ event: 'Severe Thunderstorm Warning', ends: '2026-03-12T03:15:00Z' }];
+		const [item] = buildTiers().actNow.filter((i) => i.kind === 'weather_warning');
+		expect(item.text).toBe('Severe Thunderstorm Warning until 9:15 PM');
+	});
+
+	it('tiers are empty before the first states poll', () => {
+		setup({ now: '2026-03-11T19:00:00Z' });
+		expect(buildTiers()).toEqual({ emergency: [], actNow: [] });
+	});
+
+	it('a throw in the tiers gives empty tiers and one log line, never a failed frame', () => {
+		setup({ now: '2026-03-11T19:00:00Z' });
+		S.haOk = true;
+		const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+		vi.mocked(computeTiers).mockImplementationOnce(() => {
+			throw new Error('boom');
 		});
+		try {
+			const vm = buildViewmodel();
+			expect(vm.tiers).toEqual({ emergency: [], actNow: [] });
+			expect(vm.layout.actNow.classes).toBe('rows-0');
+			expect(spy).toHaveBeenCalledTimes(1);
+		} finally {
+			spy.mockRestore();
+		}
 	});
 
-	it('tiers are empty', () => {
-		expect(placeholderTiers()).toEqual({ emergency: [], actNow: [] });
+	it('ambient and layout are real, not placeholders', () => {
+		setup({ now: '2026-03-11T19:00:00Z' });
+		putStates(haState('sensor.test_outdoor_temperature', '57'));
+		const vm = buildViewmodel();
+		expect(vm.ambient.tempOut).toBe(57);
+		expect(vm.layout.ambient.temp).toBe('57°');
+		expect(vm.layout.dateLine).toBe('WEDNESDAY MARCH 11');
 	});
 
-	it('layout carries uiScale and a real date line', () => {
-		setup({ now: '2026-11-28T19:00:00Z', config: { uiScale: 1.2 } });
-		const l = placeholderLayout();
-		expect(l.compact).toBe(0);
-		expect(l.classes).toBe('screen');
-		expect(l.uiScale).toBe(1.2);
-		expect(l.dateLine).toBe('SATURDAY NOVEMBER 28');
-		expect(l.morning.powerBars).toEqual([]);
-		expect(l.evening.waterBars).toEqual([]);
+	it('the 1.x keys are exactly what the 1.x derivation gives, untouched by the wiring', () => {
+		setup({ now: '2026-03-11T19:00:00Z' });
+		putStates(
+			haState('weather.test_station', 'cloudy', { temperature: 41.6 }),
+			haState('sensor.test_kitchen_temperature', '68.4'),
+			haState('sensor.test_energy_today', '12.3', { unit_of_measurement: 'kWh' }),
+			haState('binary_sensor.test_leak_garage', 'on')
+		);
+		S.powerHours = [1, 2, null, 4];
+		S.calToday = [calEvent('Test Holiday', '2026-03-11', true), calEvent('Test Dentist', '2026-03-11T21:00:00Z')];
+		S.calTomorrow = [calEvent('Test Day', '2026-03-12', true)];
+		const before = JSON.stringify(buildLegacy());
+		const vm = buildViewmodel();
+		const legacy = Object.fromEntries(
+			Object.entries(vm).filter(([k]) => !['ambient', 'tiers', 'screen', 'layout'].includes(k))
+		);
+		expect(JSON.stringify(legacy)).toBe(before);
+		// The agenda still carries the literal 1.x all day string.
+		expect(vm.morning.agenda[0]).toEqual({ time: 'all day', name: 'Test Holiday' });
+		expect(vm.layout.morning.agenda[0]).toEqual({ time: 'ALL DAY', name: 'Test Holiday', allDay: true });
+	});
+
+	it('the fallback viewmodel is complete', () => {
+		setup({ now: '2026-03-11T19:00:00Z' });
+		expect(Object.keys(getViewmodel().layout)).toEqual(Object.keys(buildViewmodel().layout));
 	});
 });
 
