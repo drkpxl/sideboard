@@ -10,8 +10,9 @@
 
 import { now } from '#lib/server/clock.ts';
 import { getConfig } from '#lib/server/config.ts';
+import { adviceSentence, binsLine, eveningPrep, nightCondition, outsideTemp } from '#lib/server/derive.ts';
 import { iconPath } from '#lib/server/icons.ts';
-import { paintStrings } from '#lib/server/paint-strings.ts';
+import { paintSentences, paintStrings } from '#lib/server/paint-strings.ts';
 import { fmtDateLine, zonedParts } from '#lib/server/time.ts';
 import type {
 	ActNowPaint,
@@ -72,6 +73,11 @@ export function actNowPaint(
 	return { lines, more, classes: `rows-${rows}${size}`, rows, longest: len };
 }
 
+/** The offline hero the client paints when it loses the server (D16): one ready line. */
+export function offlinePaint(): ActNowPaint {
+	return actNowPaint([{ id: 'board_offline', text: paintStrings().offlineLine }], 1, '');
+}
+
 /** The 1.x `fmtTotal`: whole numbers when large, one decimal when small, a dash when unknown. */
 export function fmtTotal(v: number | null | undefined): string {
 	if (v == null) return DASH;
@@ -115,9 +121,10 @@ function sunParts(vm: LegacyViewmodel): string[] {
 	return out;
 }
 
-function morningPaint(vm: LegacyViewmodel, tiers: Tiers, hour: number): MorningPaint {
+function morningPaint(vm: LegacyViewmodel, tiers: Tiers, hour: number, out: number | null): MorningPaint {
 	const S = vm.strings;
 	const m = vm.morning;
+	const sentences = paintSentences();
 	const kinds = new Set(tiers.actNow.map((i) => i.kind));
 	return {
 		powerBars: barPercents(m.power.hours, hour),
@@ -127,23 +134,25 @@ function morningPaint(vm: LegacyViewmodel, tiers: Tiers, hour: number): MorningP
 		commuteIconPath: m.commute ? iconPath(m.commute.icon) : null,
 		tempAlerting: kinds.has('temp_low'),
 		aqiAlerting: kinds.has('aqi'),
-		tempOut: deg(m.temperature.out),
+		tempOut: deg(out),
 		tempIn: deg(m.temperature.in),
 		aqiOut: m.aqi.out != null ? String(Math.round(m.aqi.out)) : DASH,
 		aqiIn: m.aqi.in != null ? String(Math.round(m.aqi.in)) : DASH,
 		rainProb: m.rain.prob != null ? `${m.rain.prob}%` : DASH,
 		rainCaption: m.rain.peak ? `${S.peaks} ${m.rain.peak}` : S.chanceOfRain,
 		railParts: sunParts(vm),
-		agenda: paintRows(m.agenda, S.allDay)
+		agenda: paintRows(m.agenda, S.allDay),
+		advice: adviceSentence(sentences, out),
+		bins: binsLine(sentences)
 	};
 }
 
-function eveningPaint(vm: LegacyViewmodel, hour: number): EveningPaint {
+function eveningPaint(vm: LegacyViewmodel, hour: number, out: number | null): EveningPaint {
 	const S = vm.strings;
 	const e = vm.evening;
 	const rail: string[] = [];
 	if (vm.rail.tempIn != null) rail.push(`${vm.rail.tempIn}° ${S.railIn}`);
-	if (vm.rail.tempOut != null) rail.push(`${vm.rail.tempOut}° ${S.railOut}`);
+	if (out != null) rail.push(`${out}° ${S.railOut}`);
 	const len = [...(e.overnight.main || DASH)].length;
 	return {
 		powerBars: barPercents(e.power.hours, hour),
@@ -157,13 +166,14 @@ function eveningPaint(vm: LegacyViewmodel, hour: number): EveningPaint {
 		railParts: rail,
 		heading: e.tomorrowName ? `${S.tomorrow} · ${e.tomorrowName}` : S.tomorrow,
 		agenda: paintRows(e.agenda, S.allDay),
-		overnightSize: len > OVERNIGHT_LONG_MAX ? 'xlong' : len > OVERNIGHT_MAX ? 'long' : ''
+		overnightSize: len > OVERNIGHT_LONG_MAX ? 'xlong' : len > OVERNIGHT_MAX ? 'long' : '',
+		prep: eveningPrep(paintSentences())
 	};
 }
 
-function nightTempsLine(vm: LegacyViewmodel): string {
+function nightTempsLine(vm: LegacyViewmodel, tempOut: number | null): string {
 	const S = vm.strings;
-	const { tempIn, tempOut } = vm.night;
+	const { tempIn } = vm.night;
 	const inside = tempIn != null ? `${tempIn}° ${S.insideWord}` : '';
 	const outside = tempOut != null ? `${tempOut}° ${S.outsideWord}` : '';
 	return inside + (tempIn != null && tempOut != null ? `${NBSP}·${NBSP}` : '') + outside;
@@ -190,17 +200,21 @@ function ambientPaint(vm: LegacyViewmodel, a: Ambient): AmbientPaint {
 /** Build the whole `layout` key from the 1.x keys, the ambient values and the tiers. */
 export function buildLayout(vm: LegacyViewmodel, ambient: Ambient, tiers: Tiers): Layout {
 	const hour = zonedParts(now()).h;
+	// D17: the sensor first, then the station, then the forecast entity. The 1.x keys keep their own source.
+	const raw = outsideTemp();
+	const out = raw === null ? null : Math.round(raw);
 	return {
 		compact: 0,
 		classes: 'screen',
 		uiScale: getConfig().uiScale,
 		dateLine: fmtDateLine(now()),
-		morning: morningPaint(vm, tiers, hour),
-		evening: eveningPaint(vm, hour),
-		night: { tempsLine: nightTempsLine(vm) },
+		morning: morningPaint(vm, tiers, hour, out),
+		evening: eveningPaint(vm, hour, out),
+		night: { tempsLine: nightTempsLine(vm, out), condition: nightCondition(paintSentences()) },
 		ambient: ambientPaint(vm, ambient),
 		emergency: tierPaint(tiers.emergency),
-		actNow: actNowPaint(tiers.actNow, vm.maxAlerts, vm.strings.moreAlertsTpl)
+		actNow: actNowPaint(tiers.actNow, vm.maxAlerts, vm.strings.moreAlertsTpl),
+		offline: offlinePaint()
 	};
 }
 
@@ -227,7 +241,9 @@ export function emptyLayout(): Layout {
 			rainProb: DASH,
 			rainCaption: '',
 			railParts: [],
-			agenda: []
+			agenda: [],
+			advice: '',
+			bins: null
 		},
 		evening: {
 			powerBars: [],
@@ -241,9 +257,10 @@ export function emptyLayout(): Layout {
 			railParts: [],
 			heading: '',
 			agenda: [],
-			overnightSize: ''
+			overnightSize: '',
+			prep: null
 		},
-		night: { tempsLine: '' },
+		night: { tempsLine: '', condition: null },
 		ambient: {
 			temp: DASH,
 			tempSize: '',
@@ -258,6 +275,7 @@ export function emptyLayout(): Layout {
 			railParts: []
 		},
 		emergency: { classes: 'rows-0' },
-		actNow: { lines: [], more: null, classes: 'rows-0', rows: 0, longest: 0 }
+		actNow: { lines: [], more: null, classes: 'rows-0', rows: 0, longest: 0 },
+		offline: offlinePaint()
 	};
 }

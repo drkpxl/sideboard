@@ -48,7 +48,12 @@ export interface TierStrings {
 	aqiHigh(band: string, aqi: number): string;
 	/** "Door open: front door" */
 	doorOpen(name: string): string;
+	/** "Home Assistant not answering since 1:42 PM" (time is the ready clock text), or without "since" when `time` is null. */
+	haOffline(time: string | null): string;
 }
+
+/** Spanish "la" for the clock text of the hour 1 ("1:42 PM", "1:05"), "las" for every other ("2:10 PM", "13:42"). */
+const laLas = (time: string): string => (Number.parseInt(time, 10) === 1 ? 'la' : 'las');
 
 const en: TierStrings = {
 	leakDetected: (place) => `Leak detected: ${place}`,
@@ -69,7 +74,9 @@ const en: TierStrings = {
 	aqiBand: (band) =>
 		band === 'veryUnhealthy' ? 'very unhealthy' : band === 'unhealthy' ? 'unhealthy' : 'poor',
 	aqiHigh: (band, aqi) => `Air quality ${band}: AQI ${aqi}`,
-	doorOpen: (name) => `Door open: ${name}`
+	doorOpen: (name) => `Door open: ${name}`,
+	haOffline: (time) =>
+		time ? `Home Assistant not answering since ${time}` : 'Home Assistant not answering'
 };
 
 const es: TierStrings = {
@@ -91,7 +98,9 @@ const es: TierStrings = {
 	aqiBand: (band) =>
 		band === 'veryUnhealthy' ? 'muy dañina' : band === 'unhealthy' ? 'dañina' : 'mala',
 	aqiHigh: (band, aqi) => `Calidad del aire ${band}: AQI ${aqi}`,
-	doorOpen: (name) => `Puerta abierta: ${name}`
+	doorOpen: (name) => `Puerta abierta: ${name}`,
+	haOffline: (time) =>
+		time ? `Home Assistant no responde desde ${laLas(time)} ${time}` : 'Home Assistant no responde'
 };
 
 export const TIER_STRINGS: { en: TierStrings; es: TierStrings } = { en, es };

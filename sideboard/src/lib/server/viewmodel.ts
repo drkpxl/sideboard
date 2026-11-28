@@ -33,10 +33,11 @@ import {
 	ent,
 	getCalTomorrow,
 	getNwsAlerts,
+	getHaLink,
 	getStates,
 	getTz
 } from '#lib/server/state.ts';
-import { computeTiers } from '#lib/server/tiers/index.ts';
+import { computeTiers, offlineOnlyTiers } from '#lib/server/tiers/index.ts';
 import { addDays, fmtClock, zonedParts } from '#lib/server/time.ts';
 import type { Ambient, Layout, LegacyViewmodel, Screen, Tiers, Viewmodel } from '#lib/types.ts';
 
@@ -169,16 +170,21 @@ export function buildLegacy(): LegacyViewmodel {
  * successful states poll.
  */
 export function buildTiers(): Tiers {
-	// Before the first states poll the entity map is empty, and every sensor would read "not found".
-	if (!S.haOk) return { emergency: [], actNow: [] };
 	try {
-		return computeTiers(getStates(), getConfig(), now(), {
+		const link = getHaLink();
+		const env = {
 			tz: getTz(),
 			// The table's own tag ('en-US', 'es-MX'): the language the rest of the viewmodel speaks.
 			language: getLang().locale,
 			hour12: getHour12(),
-			nwsAlerts: getNwsAlerts().map((a) => ({ event: a.event, ends: a.ends ?? null }))
-		});
+			nwsAlerts: getNwsAlerts().map((a) => ({ event: a.event, ends: a.ends ?? null })),
+			haOffline: link.offline,
+			haOfflineSince: link.since
+		};
+		// Before the first states poll the entity map is empty, and every sensor would read "not found".
+		// Only the offline item may show then. After a good start the last known states keep driving the rest.
+		if (!S.haOk) return offlineOnlyTiers(getConfig(), env);
+		return computeTiers(getStates(), getConfig(), now(), env);
 	} catch (err) {
 		console.error('tiers failed:', err);
 		return { emergency: [], actNow: [] };

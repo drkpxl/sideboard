@@ -742,3 +742,57 @@ describe('ordering of Act now', () => {
 		expect(new Set(ids).size).toBe(ids.length);
 	});
 });
+
+describe('ha_offline item (D16)', () => {
+	// 19:42Z is 1:42 PM in Denver (MDT), 13:42 on a 24 hour clock.
+	const SINCE = new Date('2026-03-11T19:42:00Z');
+	const SINCE_2PM = new Date('2026-03-11T20:10:00Z');
+
+	it('is absent unless haOffline is true', () => {
+		expect(run().actNow.map((i) => i.kind)).toEqual([]);
+		expect(run(() => {}, { env: { haOffline: false, haOfflineSince: SINCE } }).actNow).toEqual([]);
+	});
+
+	it('is one item with no entity and no place, with the time when there is one', () => {
+		const t = run(() => {}, { env: { haOffline: true, haOfflineSince: SINCE } });
+		expect(t.actNow).toEqual([
+			{ id: 'ha_offline', kind: 'ha_offline', text: 'Home Assistant not answering since 1:42 PM' }
+		]);
+		expect(t.emergency).toEqual([]);
+	});
+
+	it('has the no-time text without a time', () => {
+		for (const haOfflineSince of [null, undefined]) {
+			const t = run(() => {}, { env: { haOffline: true, haOfflineSince } });
+			expect(t.actNow[0].text).toBe('Home Assistant not answering');
+		}
+	});
+
+	it('uses the 24 hour clock when hour12 is off', () => {
+		const t = run(() => {}, { env: { haOffline: true, haOfflineSince: SINCE, hour12: false } });
+		expect(t.actNow[0].text).toBe('Home Assistant not answering since 13:42');
+	});
+
+	it('speaks Spanish, with la for the one o clock hour and las for the rest', () => {
+		const es = (since: Date | null, hour12 = true) =>
+			run(() => {}, { env: { haOffline: true, haOfflineSince: since, language: 'es-MX', hour12 } }).actNow[0].text;
+		expect(es(SINCE)).toBe('Home Assistant no responde desde la 1:42 PM');
+		expect(es(SINCE_2PM)).toBe('Home Assistant no responde desde las 2:10 PM');
+		expect(es(SINCE, false)).toBe('Home Assistant no responde desde las 13:42');
+		expect(es(null)).toBe('Home Assistant no responde');
+	});
+
+	it('goes first, before the sensor health items, and leaves every other item alone', () => {
+		const t = run(
+			(s) => {
+				setState(s, ID.leakGarage, 'on', NOW);
+				delete s[ID.co];
+			},
+			{ env: { haOffline: true, haOfflineSince: SINCE } }
+		);
+		expect(t.emergency.map((i) => i.kind)).toEqual(['leak']);
+		expect(t.actNow[0].kind).toBe('ha_offline');
+		expect(t.actNow.slice(1).map((i) => i.kind)).toContain('sensor_missing');
+		expect(t.actNow.filter((i) => i.kind === 'ha_offline')).toHaveLength(1);
+	});
+});

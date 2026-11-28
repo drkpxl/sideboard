@@ -9,52 +9,14 @@
 
 import { now } from '#lib/server/clock.ts';
 import { getConfig } from '#lib/server/config.ts';
-import { conditionWord, entNum, numeric, timedEvents } from '#lib/server/derive.ts';
+import { conditionWord, entNum, isLive, outsideTemp, pickOutside, timedEvents } from '#lib/server/derive.ts';
 import { getHour12 } from '#lib/server/i18n.ts';
 import { paintStrings } from '#lib/server/paint-strings.ts';
 import { ent, getCalToday, getCalTomorrow, getHaMeta } from '#lib/server/state.ts';
 import { fmtClock, zonedParts } from '#lib/server/time.ts';
-import type { Ambient, AmbientNext, HaState } from '#lib/types.ts';
+import type { Ambient, AmbientNext } from '#lib/types.ts';
 
-type Attrs = Record<string, unknown>;
-
-const DEAD = ['unavailable', 'unknown', ''];
-
-const attrsOf = (e: HaState | null): Attrs => (e?.attributes as Attrs | undefined) ?? {};
-const isLive = (e: HaState | null): e is HaState => !!e && !DEAD.includes(e.state ?? '');
 const round = (v: number | null): number | null => (v === null ? null : Math.round(v));
-
-/** The unit a sensor or weather entity names for its wind value, or '' when it names none. */
-function unitText(v: unknown): string {
-	return typeof v === 'string' ? v.trim() : '';
-}
-
-interface Picked {
-	value: number | null;
-	/** Unit named by the source, '' when the source names none or there is no source. */
-	unit: string;
-}
-
-/**
- * One value from its sensor, then the station entity, then the forecast entity.
- * `attr` is the weather attribute name and `unitAttr` the weather attribute that
- * carries its unit (wind only).
- */
-function pick(sensorId: string | null, attr: string, unitAttr?: string): Picked {
-	const C = getConfig().entities;
-	if (sensorId) {
-		const s = ent(sensorId);
-		const v = isLive(s) ? numeric(s.state) : null;
-		if (v !== null) return { value: v, unit: unitText(attrsOf(s).unit_of_measurement) };
-	}
-	for (const id of [C.outdoorWeather, C.weather]) {
-		const e = ent(id);
-		if (!isLive(e)) continue;
-		const v = numeric(attrsOf(e)[attr]);
-		if (v !== null) return { value: v, unit: unitAttr ? unitText(attrsOf(e)[unitAttr]) : '' };
-	}
-	return { value: null, unit: '' };
-}
 
 /** The localised condition word: the station entity, then the forecast entity. Null when neither says. */
 function conditionNow(): string | null {
@@ -97,11 +59,11 @@ export function nextEvent(): AmbientNext | null {
 export function buildAmbient(): Ambient {
 	const C = getConfig().entities;
 	const meta = getHaMeta();
-	const temp = pick(C.outdoorTemp, 'temperature');
-	const humidity = pick(C.outdoorHumidity, 'humidity');
-	const wind = pick(C.outdoorWind, 'wind_speed', 'wind_speed_unit');
+	const temp = outsideTemp();
+	const humidity = pickOutside(C.outdoorHumidity, 'humidity');
+	const wind = pickOutside(C.outdoorWind, 'wind_speed', 'wind_speed_unit');
 	return {
-		tempOut: round(temp.value),
+		tempOut: round(temp),
 		humidity: round(humidity.value),
 		windSpeed: round(wind.value),
 		windUnit: (wind.value !== null && wind.unit) || meta.windUnit,

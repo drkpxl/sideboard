@@ -30,6 +30,10 @@ export interface TierEnv {
 	hour12?: boolean;
 	/** Weather warnings from direct NWS polling, already filtered to warning-worthy ones, used only when config.entities.nwsAlertEntity is not set. */
 	nwsAlerts?: { event: string; ends?: string | null }[];
+	/** True when Home Assistant is not answering (D16). Puts one `ha_offline` item first in `actNow`. Default false. */
+	haOffline?: boolean;
+	/** When Home Assistant last answered, for the "since" in the offline text. Null or absent: the text has no time. */
+	haOfflineSince?: Date | null;
 }
 
 interface Ctx {
@@ -41,6 +45,8 @@ interface Ctx {
 	hour12: boolean;
 	t: TierStrings;
 	nwsAlerts: TierEnv['nwsAlerts'];
+	haOffline: boolean;
+	haOfflineSince: Date | null;
 }
 
 const HOUR_MS = 3_600_000;
@@ -271,6 +277,32 @@ function nwsList(ctx: Ctx): { event: string; ends: string | null }[] {
 	return out;
 }
 
+function offlineItem(t: TierStrings, tz: string, hour12: boolean, since: Date | null): ActNowItem {
+	const clock = since ? clockText(since, tz, hour12) : null;
+	return { id: 'ha_offline', kind: 'ha_offline', text: t.haOffline(clock) };
+}
+
+/** D16: one item, first in the list, while Home Assistant is not answering. No entity, no place. */
+function offlineItems(ctx: Ctx): ActNowItem[] {
+	return ctx.haOffline ? [offlineItem(ctx.t, ctx.tz, ctx.hour12, ctx.haOfflineSince)] : [];
+}
+
+/**
+ * The tiers for a board that has never had an answer from Home Assistant: no
+ * sensor item (every sensor would read "not found"), just the `ha_offline`
+ * item when `env.haOffline` is true. Pure, never throws.
+ */
+export function offlineOnlyTiers(config: Config, env: TierEnv = {}): Tiers {
+	try {
+		if (env?.haOffline !== true) return { emergency: [], actNow: [] };
+		const t = tierStrings(env.language ?? config?.language ?? 'en');
+		const since = env.haOfflineSince instanceof Date ? env.haOfflineSince : null;
+		return { emergency: [], actNow: [offlineItem(t, env.tz || 'UTC', env.hour12 ?? true, since)] };
+	} catch {
+		return { emergency: [], actNow: [] };
+	}
+}
+
 function weatherItems(ctx: Ctx): ActNowItem[] {
 	const out: ActNowItem[] = [];
 	const seen = new Set<string>();
@@ -449,13 +481,16 @@ export function computeTiers(states: HaStates, config: Config, now: Date, env: T
 		tz: typeof safeEnv.tz === 'string' && safeEnv.tz ? safeEnv.tz : 'UTC',
 		hour12: safeEnv.hour12 ?? true,
 		t: tierStrings(language),
-		nwsAlerts: safeEnv.nwsAlerts
+		nwsAlerts: safeEnv.nwsAlerts,
+		haOffline: safeEnv.haOffline === true,
+		haOfflineSince: safeEnv.haOfflineSince instanceof Date ? safeEnv.haOfflineSince : null
 	};
 	if (!config || typeof config !== 'object') return { emergency: [], actNow: [] };
 
 	return {
 		emergency: safely(() => emergencyItems(ctx)),
 		actNow: [
+			...safely(() => offlineItems(ctx)),
 			...safely(() => sensorHealthItems(ctx)),
 			...safely(() => weatherItems(ctx)),
 			...safely(() => readingItems(ctx)),

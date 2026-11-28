@@ -291,7 +291,9 @@ export type ActNowKind =
 	| 'temp_low'
 	| 'aqi'
 	| 'weather_warning'
-	| 'door_open';
+	| 'door_open'
+	/** Home Assistant is not answering (D16). Always first in `actNow`. */
+	| 'ha_offline';
 
 export type TierKind = EmergencyKind | ActNowKind;
 
@@ -396,6 +398,10 @@ export interface MorningPaint {
 	railParts: string[];
 	/** `morning.agenda` ready to paint: the clock or the localised all-day word, and the all-day flag. Server-computed. */
 	agenda: PaintRow[];
+	/** The take-with-you text for the v2 screen: built from the preferred outside temperature (D17), no em dash (D18). Lines joined by "\n". '' when there is nothing to say. */
+	advice: string;
+	/** The bins line for the v2 screen, no em dash. Null when there is none. */
+	bins: string | null;
 }
 
 /** Paint-ready values for the evening screen. Same rules as `MorningPaint`. */
@@ -428,12 +434,16 @@ export interface EveningPaint {
 	 * 'xlong' beyond (40 px, may wrap, never cut).
 	 */
 	overnightSize: '' | 'long' | 'xlong';
+	/** The before-bed text for the v2 screen, no em dash. Lines joined by "\n". Null when there is none. */
+	prep: string | null;
 }
 
 /** Paint-ready values for the night screen. */
 export interface NightPaint {
 	/** "68° INSIDE · 60° OUTSIDE" with non-breaking spaces around the dot, or "" when both are unknown. Server-computed. */
 	tempsLine: string;
+	/** The night condition line for the v2 screen, no em dash. Null when there is none. */
+	condition: string | null;
 }
 
 /** Paint-ready values for the ambient screen (D6). Every string is localised and server-computed. */
@@ -524,6 +534,8 @@ export interface Layout {
 	emergency: TierPaint;
 	/** The Act now hero, ready to paint. */
 	actNow: ActNowPaint;
+	/** The hero the client paints in place of `actNow` when it has had no frame from the server for 90 seconds (D16). One ready line, localised. Always present. */
+	offline: ActNowPaint;
 }
 
 /**

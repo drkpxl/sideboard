@@ -6,6 +6,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { setConfig, normalizeConfig } from '#lib/server/config.ts';
+import { resetHa } from '#lib/server/ha.ts';
 import { resetLocale, resolveLocale } from '#lib/server/i18n.ts';
 import {
 	S,
@@ -33,6 +34,8 @@ export interface SetupOptions {
 	windUnit?: string;
 	/** HA language for `resolveLocale`. */
 	haLanguage?: string | null;
+	/** Pretend a token and URL exist (default true), so the board is not "Home Assistant not configured". */
+	haConfigured?: boolean;
 }
 
 /** Reset every module's state, load the fixture config (plus overrides) and freeze the clock. */
@@ -56,6 +59,15 @@ export function setup(opts: SetupOptions = {}): Config {
 		tempUnit: opts.metric ? '°C' : '°F'
 	});
 	resolveLocale(opts.haLanguage ?? null);
+	if (opts.haConfigured === false) {
+		delete process.env.HA_LL_ACCESS_TOKEN;
+		delete process.env.HA_URL;
+	} else {
+		// Keep a token and URL a test already chose.
+		process.env.HA_LL_ACCESS_TOKEN ||= 'test-token';
+		process.env.HA_URL ||= 'http://127.0.0.1:9';
+	}
+	resetHa();
 	if (opts.now) process.env.SIDEBOARD_NOW = opts.now;
 	else delete process.env.SIDEBOARD_NOW;
 	return cfg;
@@ -64,6 +76,9 @@ export function setup(opts: SetupOptions = {}): Config {
 /** Undo the frozen clock. Call from `afterEach`. */
 export function teardown(): void {
 	delete process.env.SIDEBOARD_NOW;
+	delete process.env.HA_LL_ACCESS_TOKEN;
+	delete process.env.HA_URL;
+	resetHa();
 }
 
 /** A complete `HaState` with synthetic timestamps. */

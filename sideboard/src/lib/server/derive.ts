@@ -33,6 +33,7 @@ import {
 	localMidnight,
 	zonedParts
 } from '#lib/server/time.ts';
+import type { Sentences } from '#lib/server/paint-strings.ts';
 import type {
 	AgendaItem,
 	Alert,
@@ -40,6 +41,7 @@ import type {
 	Closure,
 	Commute,
 	Countdown,
+	HaState,
 	OvernightCard,
 	RainSummary,
 	TomorrowCard
@@ -145,6 +147,56 @@ export function outdoorNow(): { temp: number | null; condition: string | undefin
 	};
 }
 
+// ---------------------------------------------------- the outside temperature to paint
+
+const DEAD = ['unavailable', 'unknown', ''];
+
+/** True for an entity that exists and is not unavailable, unknown or empty. */
+export const isLive = (e: HaState | null | undefined): e is HaState => !!e && !DEAD.includes(e.state ?? '');
+
+/** The unit a sensor or weather entity names for its value, or '' when it names none. */
+function unitText(v: unknown): string {
+	return typeof v === 'string' ? v.trim() : '';
+}
+
+export interface Picked {
+	value: number | null;
+	/** Unit named by the source, '' when the source names none or there is no source. */
+	unit: string;
+}
+
+/**
+ * One value from its sensor, then the station entity, then the forecast entity.
+ * `attr` is the weather attribute name and `unitAttr` the weather attribute that
+ * carries its unit (wind only). Shared by `ambient` and every painted outside
+ * temperature (D17).
+ */
+export function pickOutside(sensorId: string | null, attr: string, unitAttr?: string): Picked {
+	const C = getConfig().entities;
+	if (sensorId) {
+		const s = ent(sensorId);
+		const v = isLive(s) ? numeric(s.state) : null;
+		if (v !== null) return { value: v, unit: unitText(attrs(s).unit_of_measurement) };
+	}
+	for (const id of [C.outdoorWeather, C.weather]) {
+		const e = ent(id);
+		if (!isLive(e)) continue;
+		const v = numeric(attrs(e)[attr]);
+		if (v !== null) return { value: v, unit: unitAttr ? unitText(attrs(e)[unitAttr]) : '' };
+	}
+	return { value: null, unit: '' };
+}
+
+/**
+ * The outside temperature to paint (D17): the `outdoorTemp` sensor when set and
+ * numeric, else the `outdoorWeather` entity's `temperature`, else the `weather`
+ * entity's. Unrounded; null when no source has one. The 1.x keys keep
+ * `outdoorNow` instead.
+ */
+export function outsideTemp(): number | null {
+	return pickOutside(getConfig().entities.outdoorTemp, 'temperature').value;
+}
+
 export function todayHourly(): ForecastEntry[] {
 	const today = localISODate();
 	return getHourly().filter((f) => localISODate(new Date(f.datetime)) === today);
@@ -196,10 +248,14 @@ export function firstRainHour(): string | null {
 	return null;
 }
 
-export function adviceSentence(): string {
-	const L = getLang();
+/**
+ * The take-with-you text. `L` is the sentence table (default: the 1.x one) and
+ * `temp` the outside temperature to use (default: the 1.x `outdoorNow` source;
+ * null means none). The v2 screens pass the dash-free table and `outsideTemp()`.
+ */
+export function adviceSentence(L: Sentences = getLang(), temp?: number | null): string {
 	const out = outdoorNow();
-	const t = Math.round(out.temp ?? NaN);
+	const t = Math.round((temp === undefined ? out.temp : temp) ?? NaN);
 	const hi = Math.round(numeric(todayDaily()?.temperature) ?? NaN);
 	const lines: string[] = [];
 	if (Number.isFinite(t)) {
@@ -276,8 +332,8 @@ export function agendaTomorrow(): AgendaItem[] {
 		.slice(0, 4);
 }
 
-export function binsLine(): string | null {
-	const L = getLang();
+/** The bins line. `L` is the sentence table (default: the 1.x one). */
+export function binsLine(L: Sentences = getLang()): string | null {
 	const mid = localMidnight();
 	const tonightEnd = addDays(mid, 1).getTime() + 10 * 3600000; // through tomorrow 10am
 	const ev = S.binsEvents
@@ -343,8 +399,8 @@ export function tomorrowCard(): TomorrowCard {
 // Things to do before bed — and only those. Tomorrow's agenda is printed
 // directly above this box, so a line that merely restates the first event
 // there earns nothing; it is left out even when the box ends up empty.
-export function eveningPrep(): string | null {
-	const L = getLang();
+/** The before-bed text. `L` is the sentence table (default: the 1.x one). */
+export function eveningPrep(L: Sentences = getLang()): string | null {
 	const lines: string[] = [];
 	// An open door at bedtime outranks everything else here.
 	const shut = closure();
@@ -357,8 +413,8 @@ export function eveningPrep(): string | null {
 	return lines.length ? lines.slice(0, 2).join('\n') : null;
 }
 
-export function nightCondition(): string | null {
-	const L = getLang();
+/** The night condition line. `L` is the sentence table (default: the 1.x one). */
+export function nightCondition(L: Sentences = getLang()): string | null {
 	const t0 = nowMs();
 	const horizon = t0 + 8 * 3600000;
 	const hours = getHourly().filter((f) => {

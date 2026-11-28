@@ -19,6 +19,7 @@ import {
 	applyStatesPoll,
 	ent,
 	getHaMeta,
+	recordStatesFailure,
 	type CalEvent,
 	type HaConfigAnswer
 } from '#lib/server/state.ts';
@@ -28,7 +29,13 @@ import type { HaState } from '#lib/types.ts';
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 export async function pollStates(): Promise<void> {
-	const all: HaState[] = await ha('/api/states');
+	let all: HaState[];
+	try {
+		all = await ha('/api/states');
+	} catch (err) {
+		recordStatesFailure();
+		throw err;
+	}
 	applyStatesPoll(all);
 }
 

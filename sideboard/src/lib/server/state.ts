@@ -7,7 +7,9 @@
  * is what wave 3 hands to `computeTiers`.
  */
 
+import { nowMs } from '#lib/server/clock.ts';
 import { getConfig } from '#lib/server/config.ts';
+import { haConfigured } from '#lib/server/ha.ts';
 import { getHour12, getLocale, resolveLocale } from '#lib/server/i18n.ts';
 import type { GasToday, HaState, HaStates } from '#lib/types.ts';
 
@@ -95,6 +97,10 @@ interface ServerState {
 	nwsAlerts: NwsAlert[];
 	haOk: boolean;
 	lastError: string | null;
+	/** Consecutive failed `/api/states` polls since the last good one (D16). */
+	statesFailures: number;
+	/** Server clock (ms) of the last successful `/api/states` poll, or null when there has been none. */
+	lastStatesOkMs: number | null;
 	/** True once the first round of every poller has settled. */
 	ready: boolean;
 }
@@ -114,6 +120,8 @@ function freshState(): ServerState {
 		nwsAlerts: [],
 		haOk: false,
 		lastError: null,
+		statesFailures: 0,
+		lastStatesOkMs: null,
 		ready: false
 	};
 }
@@ -165,6 +173,27 @@ export function applyStatesPoll(all: HaState[]): void {
 	}
 	S.entities = next;
 	S.haOk = true;
+	S.statesFailures = 0;
+	S.lastStatesOkMs = nowMs();
+}
+
+/** A states poll failed (D16). Counts toward the offline rule. */
+export function recordStatesFailure(): void {
+	S.statesFailures += 1;
+}
+
+/** Failed states polls in a row that make Home Assistant "offline". */
+export const HA_OFFLINE_AFTER = 3;
+
+/**
+ * Whether Home Assistant is answering (D16). Offline when the last three
+ * states polls in a row failed, or when no token or URL is configured at all.
+ * One good poll clears it. `since` is the server-clock time of the last good
+ * states poll, or null when there has never been one.
+ */
+export function getHaLink(): { offline: boolean; since: Date | null } {
+	const offline = !haConfigured() || S.statesFailures >= HA_OFFLINE_AFTER;
+	return { offline, since: S.lastStatesOkMs != null ? new Date(S.lastStatesOkMs) : null };
 }
 
 /** Tracked entities present in the last `/api/states` poll, full `HaState` each. */

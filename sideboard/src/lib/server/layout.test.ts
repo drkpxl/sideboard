@@ -435,11 +435,11 @@ describe('layout rules on hand-built input', () => {
 
 	it('writes the night line with one side only', () => {
 		const vm = base();
+		// The inside half comes from the 1.x key, the outside half from the painted outside temperature (D17).
 		vm.night.tempIn = 68;
-		vm.night.tempOut = null;
 		expect(buildLayout(vm, vm.ambient, vm.tiers).night.tempsLine).toBe('68° INSIDE');
+		putStates(haState('sensor.test_outdoor_temperature', '60'));
 		vm.night.tempIn = null;
-		vm.night.tempOut = 60;
 		expect(buildLayout(vm, vm.ambient, vm.tiers).night.tempsLine).toBe('60° OUTSIDE');
 		vm.night.tempIn = 68;
 		expect(buildLayout(vm, vm.ambient, vm.tiers).night.tempsLine).toBe('68° INSIDE\u00a0·\u00a060° OUTSIDE');
