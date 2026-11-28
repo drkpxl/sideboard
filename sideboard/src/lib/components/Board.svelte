@@ -4,7 +4,10 @@
 	 *
 	 * Props: `{ vm: Viewmodel; forced?: string | null }`. `forced` is the `?screen=` test override,
 	 * used only when it names a real screen; otherwise `vm.screen` (server-chosen) decides.
-	 * Layer order inside the stage: screen (one, or two while fading), stale note, emergency.
+	 * `--fit` and `--ui-scale` are set on `.board`, so the stage and the emergency layer share them.
+	 * Layers: inside `.stage`, the screen (one, or two while fading) and the stale note. After the
+	 * stage, directly in `.board`, the emergency layer, so it covers the viewport and not only
+	 * the stage. One effect hands the emergency and Act now ids to `sound` (alarm and chime).
 	 */
 	import { onDestroy, untrack } from 'svelte';
 	import type { Screen, Viewmodel } from '#lib/types.ts';
@@ -16,6 +19,7 @@
 	import NightScreen from '#lib/components/screens/NightScreen.svelte';
 	import AmbientScreen from '#lib/components/ambient/AmbientScreen.svelte';
 	import EmergencyScreen from '#lib/components/tiers/EmergencyScreen.svelte';
+	import { sound } from '#lib/client/sound.svelte.ts';
 
 	let { vm, forced = null }: { vm: Viewmodel; forced?: string | null } = $props();
 
@@ -59,6 +63,14 @@
 		const age = clock.nowMs - at;
 		return age > 15 * 60_000 ? dataOldText(vm, age) : '';
 	});
+
+	// Sound: the ids as strings, so the effect runs when the ids change and not on every frame.
+	const emergencyKey = $derived(JSON.stringify(vm.tiers.emergency.map((i) => i.id)));
+	const actNowKey = $derived(JSON.stringify(vm.tiers.actNow.map((i) => i.id)));
+	$effect(() => {
+		sound.update(JSON.parse(emergencyKey) as string[], JSON.parse(actNowKey) as string[]);
+	});
+	$effect(() => () => sound.destroy());
 </script>
 
 {#snippet view(s: Screen)}
@@ -73,8 +85,13 @@
 	{/if}
 {/snippet}
 
-<div class="board" class:night={shown === 'night'}>
-	<div class="stage" style:--fit={stage.fit} style:--ui-scale={vm.layout.uiScale}>
+<div
+	class="board"
+	class:night={shown === 'night'}
+	style:--fit={stage.fit}
+	style:--ui-scale={vm.layout.uiScale}
+>
+	<div class="stage">
 		<div class="burn">
 			{#if leaving !== null}
 				<div class="layer">{@render view(leaving)}</div>
@@ -84,6 +101,6 @@
 			{/key}
 		</div>
 		{#if staleText}<div class="stale">{staleText}</div>{/if}
-		{#if vm.tiers.emergency.length > 0}<EmergencyScreen {vm} />{/if}
 	</div>
+	{#if vm.tiers.emergency.length > 0}<EmergencyScreen {vm} />{/if}
 </div>
