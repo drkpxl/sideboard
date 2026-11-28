@@ -53,6 +53,10 @@ body { font-family: 'Work Sans', sans-serif; }
   inset: 0;
   overflow: hidden;
   background: var(--ground);
+  /* A long press on a wall display must not select text or open the image menu. */
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 .board.night { background: var(--night-bg); }
 

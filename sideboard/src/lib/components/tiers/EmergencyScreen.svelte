@@ -8,8 +8,9 @@
 	 * box centred and scaled by `--fit`, with one `.line` per emergency. Text never animates.
 	 *
 	 * Type: `vm.layout.emergency.classes` ("rows-N", plus "long" or "xlong") picks `--s`, the base
-	 * size in design pixels; the line is `--s * --ui-scale`. Sizes are chosen so the worst case
-	 * (rows-8 xlong at scale 1.4, every line wrapped to two) still fits the box.
+	 * size in design pixels; the line is `--s * --ui-scale`. Every step is monotonic: more rows or a longer
+	 * class never gives larger type. The worst case (rows-8 xlong at scale 1.4, every line wrapped to
+	 * two) still fits the box.
 	 */
 	import type { Viewmodel } from '#lib/types.ts';
 
@@ -113,6 +114,18 @@
 	.rows-4.long {
 		--s: 80px;
 	}
+	.rows-5.long {
+		--s: 62px;
+	}
+	.rows-6.long {
+		--s: 54px;
+	}
+	.rows-7.long {
+		--s: 48px;
+	}
+	.rows-8.long {
+		--s: 42px;
+	}
 	.rows-1.xlong {
 		--s: 90px;
 	}
@@ -126,7 +139,7 @@
 		--s: 56px;
 	}
 	.rows-5.xlong {
-		--s: 62px;
+		--s: 56px;
 	}
 	.rows-6.xlong {
 		--s: 52px;

@@ -21,7 +21,7 @@
 	const acting = $derived(vm.layout.actNow.lines.length > 0);
 </script>
 
-<div class="{vm.layout.classes} morning">
+<div class="{vm.layout.classes} morning" data-screen="morning">
 	<Rail left={vm.layout.dateLine} parts={railParts} />
 	<div class="m-body">
 		{#if acting}

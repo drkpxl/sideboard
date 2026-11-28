@@ -17,7 +17,7 @@
 	const acting = $derived(vm.layout.actNow.lines.length > 0);
 </script>
 
-<div class="{vm.layout.classes} night">
+<div class="{vm.layout.classes} night" data-screen="night">
 	<div class="n-body">
 		{#if acting}
 			<div class="hero-slot n-hero"><ActNowHero {vm} /></div>

@@ -24,6 +24,7 @@
 		audio: string;
 		audioAfterTap: string;
 		wakeLock: string;
+		storage: string;
 		stream: string;
 		lastFrame: string;
 		domNodes: string;
@@ -70,6 +71,7 @@
 	let dpr = $state<string | null>(null);
 	let secure = $state<boolean | null>(null);
 	let wakeLock = $state<boolean | null>(null);
+	let storage = $state<boolean | null>(null);
 	let domNodes = $state<number | null>(null);
 	/** null: not measured yet. -1: the browser does not report it. */
 	let heapMb = $state<string | null>(null);
@@ -94,6 +96,7 @@
 		dpr = String(Math.round(window.devicePixelRatio * 100) / 100);
 		secure = window.isSecureContext;
 		wakeLock = 'wakeLock' in nav;
+		storage = sound.storageOk;
 		domNodes = document.querySelectorAll('*').length;
 		const mem = (performance as unknown as { memory?: { usedJSHeapSize?: number } }).memory;
 		heapMb =
@@ -192,6 +195,8 @@
 			<dd data-probe="secure">{yn(secure)}</dd>
 			<dt>{w.wakeLock}</dt>
 			<dd data-probe="wakeLock">{yn(wakeLock)}</dd>
+			<dt>{w.storage}</dt>
+			<dd data-probe="storage">{yn(storage)}</dd>
 			<dt>{w.stream}</dt>
 			<dd data-probe="stream">
 				{stream === null ? w.checking : stream === '' ? w.notConnected : stream}

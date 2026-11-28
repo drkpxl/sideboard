@@ -17,7 +17,8 @@
  *                          the one input, called by Board from a single effect with the ids of
  *                          `vm.tiers.emergency` and `vm.tiers.actNow`. Idempotent.
  *   sound.silence()        what a tap does: silences the alarm for the emergencies showing now.
- *   sound.destroy()        stops the alarm, removes the tap listener, closes the context.
+ *   sound.destroy()        stops the alarm, removes both tap listeners, closes the context.
+ *   sound.storageOk        boolean   whether localStorage works (write, read back, remove), tested once.
  *
  * Alarm: starts when an emergency id appears that has not been silenced and repeats every 2
  * seconds (a six beep, two tone pattern, about 1.3 s) until the list empties or a tap silences it.
@@ -25,7 +26,9 @@
  * the only timer in this module. One `pointerdown` listener on `window` exists only while an
  * emergency is showing. A tap silences the ids showing now and leaves the red. A new id
  * re-arms the alarm. When the list empties the alarm stops and the silenced set is cleared.
- * The tap never starts audio: it only silences.
+ * The tap never starts audio: it only silences. A second listener, `pointerup` on `window` for the
+ * life of the page (from the first update until destroy), only resumes a suspended context, for a
+ * WebView that wants a tap before it allows audio. A context the platform closed is recreated.
  *
  * Chime: one two-note chime when `actNowIds` holds an id that was not in the last list, one chime
  * however many arrive together. Silent while an emergency is showing (the ids are still recorded,
@@ -34,6 +37,8 @@
  * Reloads: the chimed Act now ids (`chimedActNowIds`) and the silenced emergency ids
  * (`silencedEmergencyIds`) live in localStorage, each cleared when its list empties, so a
  * reload neither chimes again nor restarts a silenced alarm. An unsilenced emergency sounds again.
+ * Where storage does not work, the first update after a page load records the Act now ids it sees
+ * as already chimed and plays no chime for them: a nightly reload must not chime for what stands.
  *
  * Failures are quiet: no AudioContext, a suspended context, or blocked storage never throw and
  * never log.
@@ -61,6 +66,19 @@ const CHIME_NOTES: readonly (readonly [number, number])[] = [
 	[659.25, 0.28]
 ];
 
+/** True when localStorage works: write, read back, remove. False when it is off or throws. */
+function storageWorks(): boolean {
+	try {
+		const key = '__sideboardStorageTest';
+		localStorage.setItem(key, '1');
+		const ok = localStorage.getItem(key) === '1';
+		localStorage.removeItem(key);
+		return ok;
+	} catch {
+		return false;
+	}
+}
+
 function readIds(key: string): string[] {
 	try {
 		const v: unknown = JSON.parse(localStorage.getItem(key) ?? '[]');
@@ -85,6 +103,9 @@ class Sound {
 
 	#ctx: AudioContext | null = null;
 	#loaded = false;
+	/** True once the first update of this page load has run. Survives destroy(). */
+	#seen = false;
+	#storageOk: boolean | null = null;
 	#chimed = new Set<string>();
 	#silenced = new Set<string>();
 	#emergency: string[] = [];
@@ -94,9 +115,33 @@ class Sound {
 	#nextAt = 0;
 	#playing = new Set<OscillatorNode>();
 
-	/** Create the context once, on first need. Null when the browser has none. */
+	/** Whether localStorage works here. Tested once, on first ask. Plain value, never reactive. */
+	get storageOk(): boolean {
+		if (this.#storageOk === null) {
+			// On the server there is no storage to test and nothing to remember.
+			if (typeof window === 'undefined') return false;
+			this.#storageOk = storageWorks();
+		}
+		return this.#storageOk;
+	}
+
+	/** Forget a context the platform has closed, with everything that hung off it. */
+	#drop(): void {
+		const ctx = this.#ctx;
+		this.#ctx = null;
+		if (ctx !== null) ctx.onstatechange = null;
+		this.#playing.clear();
+		this.#master = null;
+		this.#nextAt = 0;
+		this.state = 'idle';
+	}
+
+	/** Create the context on first need, or again after the platform closed it. Null when the browser has none. */
 	#open(): AudioContext | null {
-		if (this.#ctx !== null) return this.#ctx;
+		if (this.#ctx !== null) {
+			if (this.#ctx.state !== 'closed') return this.#ctx;
+			this.#drop();
+		}
 		try {
 			const Ctor: typeof AudioContext | undefined =
 				window.AudioContext ??
@@ -143,10 +188,19 @@ class Sound {
 	}
 
 	update(emergencyIds: readonly string[], actNowIds: readonly string[]): void {
+		this.#watchTaps();
 		if (!this.#loaded) {
 			this.#loaded = true;
-			this.#chimed = new Set(readIds(CHIMED_KEY));
-			this.#silenced = new Set(readIds(SILENCED_KEY));
+			// Without storage the sets in memory are all there is: keep them across destroy().
+			if (this.storageOk) {
+				this.#chimed = new Set(readIds(CHIMED_KEY));
+				this.#silenced = new Set(readIds(SILENCED_KEY));
+			}
+		}
+		if (!this.#seen) {
+			this.#seen = true;
+			// A reload lost the chimed ids (no storage): what is standing now was chimed before it.
+			if (!this.storageOk) this.#chimed = new Set(actNowIds);
 		}
 		this.#emergency = [...emergencyIds];
 		this.#applyEmergency();
@@ -162,6 +216,7 @@ class Sound {
 	destroy(): void {
 		this.#stopAlarm();
 		this.#unlisten();
+		this.#unwatchTaps();
 		const ctx = this.#ctx;
 		this.#ctx = null;
 		this.#loaded = false;
@@ -193,6 +248,33 @@ class Sound {
 		if (!this.#listening) return;
 		this.#listening = false;
 		window.removeEventListener('pointerdown', this.#onTap);
+	}
+
+	// One pointerup listener for the life of the page (from the first update, until destroy). It
+	// only wakes a suspended context: a WebView that wants a tap before audio gets its tap. It
+	// plays nothing and starts no alarm. The silence tap above is pointerdown, so it runs first.
+	#watching = false;
+
+	#onUp = (): void => {
+		const ctx = this.#ctx;
+		if (ctx === null || ctx.state !== 'suspended') return;
+		try {
+			void ctx.resume().catch(() => {});
+		} catch {
+			/* refused: stay quiet */
+		}
+	};
+
+	#watchTaps(): void {
+		if (this.#watching) return;
+		this.#watching = true;
+		window.addEventListener('pointerup', this.#onUp, { passive: true });
+	}
+
+	#unwatchTaps(): void {
+		if (!this.#watching) return;
+		this.#watching = false;
+		window.removeEventListener('pointerup', this.#onUp);
 	}
 
 	#applyEmergency(): void {

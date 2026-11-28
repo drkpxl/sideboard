@@ -1,7 +1,7 @@
 /**
  * The one clock for the whole app.
  *
- * One 15 second interval bumps `clock.tick` and refreshes `clock.nowMs`.
+ * One 15 second interval bumps `clock.tick` and refreshes `clock.nowMs` and `clock.monoMs`.
  * Components read `clock.tick` (or the text functions below) so they repaint
  * on the tick and not before. The text functions are the only formatting the
  * client does: the clock face and the countdown line, from `vm.tz`,
@@ -23,14 +23,18 @@ class Clock {
 	tick = $state(0);
 	/** Device time in epoch ms, refreshed every tick. Null until mounted (server render, hydration). */
 	nowMs = $state<number | null>(null);
+	/** `performance.now()`, refreshed every tick. Freshness checks use it: it ignores wall clock steps. */
+	monoMs = $state<number | null>(null);
 	#timer: ReturnType<typeof setInterval> | null = null;
 
 	/** Start the single interval. Safe to call twice. Returns a stop function. */
 	start(): () => void {
 		if (this.#timer === null) {
 			this.nowMs = Date.now();
+			this.monoMs = performance.now();
 			this.#timer = setInterval(() => {
 				this.nowMs = Date.now();
+				this.monoMs = performance.now();
 				this.tick += 1;
 			}, TICK_MS);
 		}

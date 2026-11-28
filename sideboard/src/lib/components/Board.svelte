@@ -10,7 +10,7 @@
 	 * hands the emergency and Act now ids to `sound` (alarm and chime).
 	 *
 	 * Offline (D16): when the client clock is running and the last stream frame is more than 90
-	 * seconds old, the screens get the viewmodel with `layout.actNow` swapped for `layout.offline`,
+	 * seconds old on the monotonic clock (`performance.now()`), the screens get the viewmodel with `layout.actNow` swapped for `layout.offline`,
 	 * so the offline line paints in the hero slot of whichever screen is showing. Re-evaluated on
 	 * the clock tick and when a frame arrives. Never offline on the server or before mount. The
 	 * offline line's id joins the Act now ids given to `sound`, which chimes once per outage.
@@ -19,7 +19,7 @@
 	import type { Screen, Viewmodel } from '#lib/types.ts';
 	import { clock } from '#lib/client/clock.svelte.ts';
 	import { stage } from '#lib/client/stage.svelte.ts';
-	import { getBoard } from '#lib/client/board.svelte.ts';
+	import { getBoard, OFFLINE_AFTER_MS } from '#lib/client/board.svelte.ts';
 	import MorningScreen from '#lib/components/screens/MorningScreen.svelte';
 	import EveningScreen from '#lib/components/screens/EveningScreen.svelte';
 	import NightScreen from '#lib/components/screens/NightScreen.svelte';
@@ -33,9 +33,10 @@
 	const board = getBoard();
 	const offline = $derived.by(() => {
 		clock.tick;
-		const now = clock.nowMs;
-		const at = board.lastDataAt;
-		return now !== null && at !== null && now - at > 90_000;
+		// Monotonic time: a wall clock that steps (a tablet that boots stale, then syncs) is not silence.
+		const now = clock.monoMs;
+		const at = board.lastDataMono;
+		return now !== null && at !== null && now - at > OFFLINE_AFTER_MS;
 	});
 	const vm = $derived<Viewmodel>(
 		offline ? { ...live, layout: { ...live.layout, actNow: live.layout.offline } } : live

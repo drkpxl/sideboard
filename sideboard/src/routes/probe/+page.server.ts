@@ -17,6 +17,7 @@ interface Words {
 	audio: string;
 	audioAfterTap: string;
 	wakeLock: string;
+	storage: string;
 	stream: string;
 	lastFrame: string;
 	domNodes: string;
@@ -55,6 +56,7 @@ const WORDS: { en: Words; es: Words } = {
 		audio: 'Audio without a tap',
 		audioAfterTap: 'After a tap',
 		wakeLock: 'Wake Lock API',
+		storage: 'Storage',
 		stream: 'Stream open for',
 		lastFrame: 'Last frame at',
 		domNodes: 'DOM nodes',
@@ -91,6 +93,7 @@ const WORDS: { en: Words; es: Words } = {
 		audio: 'Audio sin tocar',
 		audioAfterTap: 'Después de tocar',
 		wakeLock: 'API Wake Lock',
+		storage: 'Almacenamiento',
 		stream: 'Flujo abierto desde hace',
 		lastFrame: 'Último mensaje a las',
 		domNodes: 'Nodos DOM',
