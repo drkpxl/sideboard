@@ -19,6 +19,15 @@
 // with the matching data-screen value is visible and that no element with another value is.
 // A failure never stops the other pages. Warnings are printed and do not fail.
 //
+// After the eight pages a letterbox pass renders the four board screens (without and with Act now)
+// and the Act now page at 1280x657, device pixel ratio 1.5: the viewport the tablet's kiosk app
+// really gives the page, so the stage is scaled to 0.5475 and has a margin on each side. The pass
+// fails (exit 1, one line naming the page) when the document overflows or any pixel outside the
+// stage differs from the page background: fully outside pixels must be the background, and a pixel
+// the stage edge only partly covers must be the background or a blend of it with the stage's own
+// edge pixel. The screenshots are decoded in the browser and written nowhere. The pass is skipped
+// when --only is used. Its result is one line before the last line.
+//
 // Exit codes: 0 every page passed. 1 at least one page failed (or a bad option, or an
 // environment problem such as the mock not starting). 2 the build, the mock or the config is missing.
 // Every process and the browser are stopped on every exit, including Ctrl-C.
@@ -41,6 +50,7 @@ const CONFIG = path.join(PROJECT, 'test/fixtures/config.json');
 const NOW = '2026-03-11T19:00:00Z';
 
 const VIEWPORT = { width: 1280, height: 800 };
+const LETTERBOX_VIEWPORT = { width: 1280, height: 657 };
 const SETTLE_MS = 1200;
 
 /** The eight pages. `check` returns a short note when it passes and throws when it does not. */
@@ -55,6 +65,13 @@ const PAGES = [
   { name: 'probe', scenario: 'baseline', path: '/probe', check: checkProbe },
 ];
 const NAMES = PAGES.map((p) => p.name);
+
+/** The letterbox pass: the board screens with nothing to do, the same with Act now, and the Act now page. */
+const LETTERBOX = [
+  ...['morning', 'evening', 'night', 'ambient'].map((n) => ({ name: `letterbox ${n}`, scenario: 'baseline', path: `/?screen=${n}` })),
+  ...['morning', 'evening', 'night', 'ambient'].map((n) => ({ name: `letterbox ${n} with act now`, scenario: 'actnow-multi', path: `/?screen=${n}` })),
+  { name: 'letterbox act-now', scenario: 'actnow-multi', path: '/' },
+];
 
 // ------------------------------------------------------------------ options
 
@@ -296,6 +313,96 @@ async function checkProbe(page) {
   return `version ${v.text}`;
 }
 
+// --------------------------------------------------------------- letterbox
+
+/** Runs in a blank page of the same context: decodes the PNG and returns the margin pixels that are wrong. */
+function scanMargins({ b64, vw, stage, bg }) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onerror = () => reject(new Error('could not decode the screenshot'));
+    img.onload = () => {
+      const W = img.width, H = img.height, k = W / vw, E = 1e-6;
+      const c = document.createElement('canvas');
+      c.width = W; c.height = H;
+      const g = c.getContext('2d');
+      g.drawImage(img, 0, 0);
+      const d = g.getImageData(0, 0, W, H).data;
+      const px = (x, y) => { const i = (y * W + x) * 4; return [d[i], d[i + 1], d[i + 2]]; };
+      // [x0, x1) by [y0, y1) is every device pixel the stage covers completely.
+      const L = stage.left * k, R = stage.right * k, T = stage.top * k, B = stage.bottom * k;
+      const x0 = Math.max(0, Math.ceil(L - E)), x1 = Math.min(W, Math.floor(R + E));
+      const y0 = Math.max(0, Math.ceil(T - E)), y1 = Math.min(H, Math.floor(B + E));
+      let checked = 0, bad = 0, sample = null;
+      const near = (p, c) => Math.abs(p - c) <= 2;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          if (x >= x0 && x < x1 && y >= y0 && y < y1) continue;
+          checked++;
+          const p = px(x, y);
+          const outside = x + 1 <= L + E || x >= R - E || y + 1 <= T + E || y >= B - E;
+          let ok;
+          if (outside) {
+            ok = near(p[0], bg[0]) && near(p[1], bg[1]) && near(p[2], bg[2]);
+          } else {
+            // Partly covered by the stage edge: the background, or a blend of it with the stage's
+            // own pixel next to it (or one of that pixel's neighbours along the edge, for stripes).
+            ok = false;
+            const onSide = y >= y0 && y < y1;
+            for (let o = -2; o <= 2 && !ok; o++) {
+              const q = px(Math.min(Math.max(x + (onSide ? 0 : o), x0), x1 - 1), Math.min(Math.max(y + (onSide ? o : 0), y0), y1 - 1));
+              let num = 0, den = 0;
+              for (let i = 0; i < 3; i++) { const e = q[i] - bg[i]; num += (p[i] - bg[i]) * e; den += e * e; }
+              const t = den < 12 ? 0 : num / den;
+              ok = t >= -0.03 && t <= 1.03 && p.every((v, i) => Math.abs(v - (bg[i] + t * (q[i] - bg[i]))) <= 3);
+            }
+          }
+          if (!ok) {
+            bad++;
+            if (!sample) sample = { x: Math.round((x / k) * 10) / 10, y: Math.round((y / k) * 10) / 10, rgb: p.join(',') };
+          }
+        }
+      }
+      resolve({ checked, bad, sample });
+    };
+    img.src = 'data:image/png;base64,' + b64;
+  });
+}
+
+/** One page of the letterbox pass. Returns { name, problems, note }; the screenshot is never written. */
+async function renderLetterbox(context, base, def) {
+  const problems = [];
+  let note = '';
+  const page = await context.newPage();
+  const decoder = await context.newPage();
+  try {
+    const response = await page.goto(base + def.path, { waitUntil: 'load' });
+    if (!response || response.status() !== 200) problems.push(`navigation answered HTTP ${response ? response.status() : 'none'}, not 200`);
+    await page.evaluate(() => document.fonts.ready.then(() => true));
+    await page.waitForTimeout(SETTLE_MS);
+    const m = await page.evaluate(() => {
+      const d = document.documentElement;
+      const s = document.querySelector('.stage');
+      const b = document.querySelector('.board');
+      if (!s || !b) return null;
+      const r = s.getBoundingClientRect();
+      const bg = (getComputedStyle(b).backgroundColor.match(/[\d.]+/g) || []).slice(0, 3).map(Number);
+      return { sw: d.scrollWidth, cw: d.clientWidth, sh: d.scrollHeight, ch: d.clientHeight, vw: d.clientWidth, stage: { left: r.left, right: r.right, top: r.top, bottom: r.bottom }, bg };
+    });
+    if (!m) throw new Error('no .stage or .board element');
+    if (m.sw !== m.cw || m.sh !== m.ch) problems.push(`overflow: scroll ${m.sw}x${m.sh} but client ${m.cw}x${m.ch}`);
+    const shot = await page.screenshot();
+    const r = await decoder.evaluate(scanMargins, { b64: shot.toString('base64'), vw: m.vw, stage: m.stage, bg: m.bg });
+    note = `stage x ${m.stage.left.toFixed(1)} to ${m.stage.right.toFixed(1)}, ${r.checked} margin pixels`;
+    if (r.bad > 0) problems.push(`${r.bad} pixel(s) outside the stage are not the page background rgb(${m.bg.join(',')}); first at x=${r.sample.x} y=${r.sample.y} rgb(${r.sample.rgb})`);
+  } catch (e) {
+    problems.push(`could not render: ${e.message}`);
+  } finally {
+    await decoder.close().catch(() => {});
+    await page.close().catch(() => {});
+  }
+  return { name: def.name, problems, note };
+}
+
 // ------------------------------------------------------------------- render
 
 async function render(context, base, def) {
@@ -356,6 +463,7 @@ const heapText = (b) => (b === null ? 'n/a' : `${(b / 1048576).toFixed(1)}MB`);
 async function main() {
   mkdirSync(outDir, { recursive: true });
   const results = [];
+  const letterbox = [];
   const byScenario = new Map();
   for (const p of wanted) byScenario.set(p.scenario, [...(byScenario.get(p.scenario) || []), p]);
 
@@ -372,7 +480,17 @@ async function main() {
           const context = await browser.newContext({ viewport: VIEWPORT, deviceScaleFactor: 1.5, hasTouch: true });
           try { results.push(await render(context, run.base, def)); } finally { await context.close().catch(() => {}); }
         }
+        // The letterbox pass, for the pages of this scenario, once the eight pages of it are done.
+        if (only.length === 0) {
+          for (const def of LETTERBOX.filter((d) => d.scenario === scenario)) {
+            const context = await browser.newContext({ viewport: LETTERBOX_VIEWPORT, deviceScaleFactor: 1.5, hasTouch: true });
+            try { letterbox.push(await renderLetterbox(context, run.base, def)); } finally { await context.close().catch(() => {}); }
+          }
+        }
       } catch (e) {
+        for (const def of LETTERBOX.filter((d) => only.length === 0 && d.scenario === scenario && !letterbox.some((r) => r.name === d.name))) {
+          letterbox.push({ name: def.name, problems: [`scenario ${scenario}: ${e.message}`], note: '' });
+        }
         for (const def of defs) {
           if (!results.some((r) => r.name === def.name)) {
             results.push({ name: def.name, overflow: null, textLength: 0, domNodes: null, jsHeapBytes: null, note: '', warnings: [], shot: false, problems: [`scenario ${scenario}: ${e.message}`] });
@@ -411,8 +529,23 @@ async function main() {
     for (const p of r.problems) console.log(`       ${p}`);
     for (const w of r.warnings) console.log(`       ${w}`);
   }
+  // The letterbox result goes on its own line, before the last line.
+  let letterboxFailed = 0;
+  if (only.length === 0) {
+    for (const r of letterbox) {
+      if (r.problems.length > 0) {
+        letterboxFailed++;
+        console.log(`FAIL ${r.name}: ${r.problems.join('; ')}`);
+      }
+    }
+    const names = letterbox.filter((r) => r.problems.length > 0).map((r) => r.name).join(', ');
+    console.log(letterboxFailed === 0
+      ? `shots: letterbox ${LETTERBOX_VIEWPORT.width}x${LETTERBOX_VIEWPORT.height} @1.5: ${letterbox.length} of ${LETTERBOX.length} pages clean outside the stage`
+      : `shots: letterbox ${LETTERBOX_VIEWPORT.width}x${LETTERBOX_VIEWPORT.height} @1.5: ${letterboxFailed} of ${LETTERBOX.length} pages FAILED: ${names}`);
+    if (letterbox.length < LETTERBOX.length) letterboxFailed++;
+  }
   console.log(failed === 0 ? `shots: ${wanted.length} of ${wanted.length} pages ok` : `shots: ${failed} of ${wanted.length} pages FAILED: ${wanted.filter((d) => results.find((x) => x.name === d.name).problems.length).map((d) => d.name).join(', ')}`);
-  return failed === 0 ? 0 : 1;
+  return failed === 0 && letterboxFailed === 0 ? 0 : 1;
 }
 
 main().then(
