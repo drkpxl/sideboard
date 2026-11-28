@@ -22,10 +22,7 @@
       "binary_sensor.basement_water_leak_sensor_safety",
       "binary_sensor.water_meter_10550481_leak_sensor_2"
     ],
-    "coSensors": [
-      "sensor.emmie_first_air_quality_monitor_carbon_monoxide",
-      "sensor.basement_second_air_quality_monitor_carbon_monoxide"
-    ],
+    "coSensors": [],
     "smokeSensors": [],
     "radonSensor": "sensor.airthings_wave2_025444_radon_1_day_average",
     "doorSensors": [
@@ -43,9 +40,7 @@
   },
   "places": {
     "binary_sensor.basement_water_leak_sensor_safety": "basement",
-    "binary_sensor.water_meter_10550481_leak_sensor_2": "water meter",
-    "sensor.emmie_first_air_quality_monitor_carbon_monoxide": "bathroom",
-    "sensor.basement_second_air_quality_monitor_carbon_monoxide": "garage"
+    "binary_sensor.water_meter_10550481_leak_sensor_2": "water meter"
   },
   "dayparts": {
     "morningStart": "05:30",
