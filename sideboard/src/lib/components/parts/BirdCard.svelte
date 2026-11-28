@@ -1,0 +1,47 @@
+<script lang="ts">
+	import type { Bird } from '#lib/types.ts';
+
+	/**
+	 * The latest bird. `small` (morning footer): text then photo. `evening`: photo then text.
+	 * `night`: label, photo, text, stacked. The photo is dropped if it fails to load.
+	 */
+	let { bird, label, variant }: { bird: Bird; label: string; variant: 'small' | 'evening' | 'night' } =
+		$props();
+
+	const size = $derived(variant === 'small' ? 74 : variant === 'evening' ? 128 : 260);
+</script>
+
+{#snippet photo()}
+	{#if bird.image}
+		<img
+			class="bird-img"
+			src={bird.image}
+			alt=""
+			width={size}
+			height={size}
+			decoding="async"
+			onerror={(e) => e.currentTarget.remove()}
+		/>
+	{/if}
+{/snippet}
+
+{#snippet meta()}
+	<div class="bird-name">{bird.name}</div>
+	<div class="bird-meta">{bird.when}{#if bird.source}{' · '}{bird.source}{/if}</div>
+{/snippet}
+
+{#if variant === 'night'}
+	<div class="bird night">
+		<div class="bird-label">{label}</div>
+		{@render photo()}
+		<div class="bird-text">{@render meta()}</div>
+	</div>
+{:else}
+	<div class="bird {variant}">
+		<div class="bird-text">
+			<div class="bird-label">{label}</div>
+			{@render meta()}
+		</div>
+		{@render photo()}
+	</div>
+{/if}

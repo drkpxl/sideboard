@@ -15,7 +15,7 @@
     "binsSource": "calendar.reminders",
     "nwsAlertEntity": "sensor.nws_alerts_lakewood_nws_alerts_alerts",
     "leakSensors": [
-      "binary_sensor.garage_water_leak_sensor_safety",
+      "binary_sensor.basement_water_leak_sensor_safety",
       "binary_sensor.water_meter_10550481_leak_sensor_2"
     ],
     "coSensors": [

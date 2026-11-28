@@ -1,8 +1,12 @@
 <script lang="ts">
-	import type { Screen } from '#lib/types.ts';
+	import { page } from '$app/state';
+	import type { Viewmodel } from '#lib/types.ts';
+	import { getBoard } from '#lib/client/board.svelte.ts';
+	import Board from '#lib/components/Board.svelte';
 
-	// Placeholder: proves the #lib alias and a type import compile from a component.
-	const screen: Screen = 'ambient';
+	// `data.vm` is the server-rendered viewmodel; `board.vm` is the newer of it and the last stream frame.
+	let { data }: { data: { vm: Viewmodel } } = $props();
+	const board = getBoard();
 </script>
 
-<p>Sideboard 2 scaffold ({screen})</p>
+<Board vm={board.vm} forced={page.url.searchParams.get('screen')} />

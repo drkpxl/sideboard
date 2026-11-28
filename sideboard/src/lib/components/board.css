@@ -1,0 +1,646 @@
+/* Sideboard board stylesheet. Ported from the 1.x styles.css at 1920x1200 design pixels.
+   The alert band is not ported: v2 shows tiers instead. Motion is limited to the
+   screen crossfade, the emergency pulse and the hourly burn-in shift, all on
+   opacity or transform. */
+
+@font-face {
+  font-family: 'Jost';
+  src: url('/fonts/jost-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Work Sans';
+  src: url('/fonts/worksans-latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+:root {
+  --ground: #FAF7F0;
+  --card: #FFFDF8;
+  --walnut: #543824;
+  --walnut-text: #EFE4D4;
+  --walnut-text-dim: #E2D5C2;
+  --ink: #2B2723;
+  --ink-mid: #6B5E4D;
+  --label: #8A7A66;
+  --caption: #9A8B76;
+  --teak: #B87F4A;
+  --teak-light: #C79A6B;
+  --olive: #40624F;
+  --olive-label: #A8C0AE;
+  --sage: #8FA9A0;
+  --alert: #C0561F;
+  --alert-text: #FBF3E9;
+  --night-bg: #191512;
+  --night-clock: #C3B49E;
+  --night-label: #6E6252;
+  --night-tertiary: #4E463C;
+  --night-warm: #B0703C;
+  --grain: repeating-linear-gradient(92deg, #543824 0 7px, #5E4029 7px 13px, #4E3421 13px 20px);
+  --radius: 7px;
+  --shadow: 0 2px 0 rgba(43, 39, 35, .10);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html, body { height: 100%; background: var(--ground); overflow: hidden; }
+body:has(.board.night) { background: var(--night-bg); }
+body { font-family: 'Work Sans', sans-serif; }
+/* The board fills the viewport and carries the ground colour, night or day, by class. */
+.board {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--ground);
+}
+.board.night { background: var(--night-bg); }
+
+/* Fixed design stage. --fit is set by the client from the viewport; the default
+   is exact for the 1280 by 800 target, so the server paint never jumps. */
+.stage {
+  position: absolute;
+  width: 1920px;
+  height: 1200px;
+  left: 50%;
+  top: 50%;
+  transform-origin: center center;
+  transform: translate(-50%, -50%) scale(var(--fit, 0.666667));
+}
+
+/* Hourly burn-in shift: one step per hour, offsets in design pixels, a 4 hour cycle. */
+.burn {
+  position: absolute;
+  inset: 0;
+  animation: burn-shift 14400s step-end infinite;
+}
+@keyframes burn-shift {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(3px, 1px); }
+  50% { transform: translate(0, 3px); }
+  75% { transform: translate(-3px, 1px); }
+  100% { transform: translate(0, 0); }
+}
+
+.screen {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--ground);
+  opacity: 1;
+}
+/* Crossfade: the incoming screen fades in over the outgoing one, which is
+   removed once the fade is done. At most two layers, one when settled. */
+.layer { position: absolute; inset: 0; }
+.layer.in { animation: screen-in .5s ease both; }
+@keyframes screen-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.num { font-family: 'Jost', sans-serif; }
+
+/* Slot that Act now takes over from a screen's hero block. */
+.hero-slot { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.hero-slot > * { flex: 1; min-height: 0; }
+
+/* ------------------------------------------------ rails */
+
+.rail {
+  flex: none;
+  background: var(--grain);
+  color: var(--walnut-text);
+  padding: 28px 65px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+}
+.rail .right { opacity: .72; }
+
+/* Morning is the dense screen: every extra band row has to be paid for below
+   it, or the stat tiles clip. Shrinking the countdown clock frees the most
+   height for the least legibility cost, so it takes the biggest cut. */
+.screen.compact-2 .m-body { padding: 30px 65px; gap: 24px 57px; }
+.screen.compact-2 .m-countdown .clock { font-size: 186px; }
+.screen.compact-2 .m-advice .text { font-size: 46px; }
+.screen.compact-2 .tile .v { font-size: 52px; }
+.screen.compact-2 .m-commute { font-size: 28px; }
+
+.screen.compact-3 .m-body { padding: 22px 65px; gap: 18px 57px; }
+.screen.compact-3 .m-countdown .clock { font-size: 150px; }
+.screen.compact-3 .m-advice .text { font-size: 40px; }
+.screen.compact-3 .tile { padding: 22px 28px; gap: 8px; }
+.screen.compact-3 .tile .v { font-size: 46px; }
+.screen.compact-3 .m-commute { font-size: 26px; }
+/* Three live alerts outrank the bird and the bins line. */
+.screen.compact-3 .m-footer { display: none; }
+
+.screen.compact-4 .m-body { padding: 16px 65px; gap: 14px 57px; }
+.screen.compact-4 .m-countdown .clock { font-size: 124px; }
+.screen.compact-4 .m-advice .text { font-size: 35px; }
+.screen.compact-4 .tile { padding: 16px 24px; gap: 6px; }
+.screen.compact-4 .tile .v { font-size: 40px; }
+.screen.compact-4 .m-commute { font-size: 24px; }
+.screen.compact-4 .m-footer { display: none; }
+
+/* Evening carries two cards plus two charts in its right column, so it needs
+   the same treatment — it had none before, and overflowed even a one-row band. */
+.screen.compact .e-body { padding: 40px 65px; gap: 44px; }
+.screen.compact .e-left .rows { margin-top: 32px; gap: 22px; }
+.screen.compact .e-left .agenda-row .t { font-size: 52px; }
+.screen.compact .e-left .agenda-row .n { font-size: 55px; }
+.screen.compact .e-prep { font-size: 48px; padding: 27px 33px; }
+.screen.compact .e-card { padding: 27px 36px; gap: 12px; }
+.screen.compact .e-card .big { font-size: 66px; }
+.screen.compact .e-right { gap: 22px; }
+.screen.compact .e-usage { padding: 27px 36px; gap: 22px; }
+.screen.compact .e-usage .bars { height: 46px; }
+
+.screen.compact-2 .e-body { padding: 30px 65px; gap: 40px; }
+.screen.compact-2 .e-left .rows { margin-top: 24px; gap: 18px; }
+.screen.compact-2 .e-prep { font-size: 42px; padding: 23px 30px; }
+.screen.compact-2 .e-card .big { font-size: 58px; }
+.screen.compact-2 .e-usage .bars { height: 40px; }
+
+.screen.compact-3 .e-body { padding: 22px 65px; gap: 36px; }
+.screen.compact-3 .e-left .rows { margin-top: 18px; gap: 14px; }
+.screen.compact-3 .e-left .agenda-row .t { font-size: 44px; }
+.screen.compact-3 .e-left .agenda-row .n { font-size: 46px; }
+.screen.compact-3 .e-prep { font-size: 36px; padding: 20px 26px; }
+.screen.compact-3 .e-card { padding: 20px 28px; gap: 8px; }
+.screen.compact-3 .e-card .big { font-size: 50px; }
+.screen.compact-3 .e-right { gap: 16px; }
+.screen.compact-3 .e-usage { padding: 20px 28px; gap: 16px; }
+.screen.compact-3 .e-usage .bars { height: 34px; }
+
+.screen.compact-4 .e-body { padding: 16px 65px; gap: 32px; }
+.screen.compact-4 .e-left .rows { margin-top: 14px; gap: 11px; }
+.screen.compact-4 .e-left .agenda-row .t { font-size: 38px; }
+.screen.compact-4 .e-left .agenda-row .n { font-size: 40px; }
+.screen.compact-4 .e-prep { font-size: 31px; padding: 17px 22px; }
+.screen.compact-4 .e-card { padding: 16px 24px; gap: 6px; }
+.screen.compact-4 .e-card .big { font-size: 43px; }
+.screen.compact-4 .e-right { gap: 13px; }
+.screen.compact-4 .e-usage { padding: 16px 24px; gap: 13px; }
+.screen.compact-4 .e-usage .bars { height: 28px; }
+/* ------------------------------------------------ morning */
+
+.m-body {
+  flex: 1;
+  display: grid;
+  grid-template-columns: 1.3fr 1fr;
+  grid-template-rows: auto 1fr;
+  gap: 30px 57px;
+  padding: 52px 65px;
+  min-height: 0;
+}
+.m-body > * { min-width: 0; min-height: 0; }
+.screen.compact .m-body { padding: 39px 65px; }
+
+.sec-label {
+  font-size: 24px;
+  font-weight: 600;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--label);
+}
+
+.m-countdown .clock {
+  font-family: 'Jost', sans-serif;
+  font-size: 270px;
+  font-weight: 400;
+  line-height: .84;
+  letter-spacing: -.03em;
+  color: var(--ink);
+  margin-top: 22px;
+}
+.screen.compact .m-countdown .clock { font-size: 218px; }
+.m-countdown .sub {
+  display: flex;
+  align-items: baseline;
+  gap: 26px;
+  margin-top: 26px;
+  min-width: 0;
+}
+.m-countdown .who {
+  min-width: 0;
+  font-family: 'Jost', sans-serif;
+  font-size: 63px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.m-countdown .in {
+  font-family: 'Jost', sans-serif;
+  font-size: 46px;
+  font-weight: 300;
+  color: var(--label);
+  white-space: nowrap;
+}
+
+.card {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+
+.m-agenda { padding: 39px 44px; min-height: 0; overflow: hidden; }
+.m-agenda .rows { margin-top: 30px; display: flex; flex-direction: column; gap: 22px; }
+.agenda-row { display: flex; align-items: baseline; gap: 22px; }
+.agenda-row .t {
+  font-family: 'Jost', sans-serif;
+  font-size: 46px;
+  font-weight: 500;
+  color: var(--teak);
+  flex: none;
+  width: 135px;
+}
+.screen.compact .agenda-row .t { font-size: 46px; }
+.agenda-row .n {
+  font-family: 'Jost', sans-serif;
+  font-size: 48px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.agenda-row .t.allday { font-family: 'Work Sans'; font-size: 24px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--caption); align-self: center; }
+
+.m-advice {
+  background: var(--olive);
+  border-radius: var(--radius);
+  padding: 39px 44px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 26px;
+  min-height: 0;
+}
+.m-advice .sec-label { color: var(--olive-label); }
+.m-advice .text {
+  font-family: 'Jost', sans-serif;
+  font-size: 57px;
+  line-height: 1.28;
+  color: #FAF7F0;
+  white-space: pre-line;
+}
+.screen.compact .m-advice .text { font-size: 52px; }
+
+.m-stats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  gap: 24px;
+  min-height: 0;
+}
+.tile {
+  background: var(--card);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 31px 35px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 13px;
+  min-height: 0;
+  overflow: hidden;
+}
+.tile .cap {
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--caption);
+}
+.tile .pair { display: flex; gap: 48px; }
+.tile .stack { display: flex; flex-direction: column; gap: 9px; }
+.tile .v {
+  font-family: 'Jost', sans-serif;
+  font-size: 65px;
+  line-height: 1;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.screen.compact .tile .v { font-size: 59px; }
+.tile .v.dim { color: var(--label); }
+
+.tile.alerting { background: var(--alert); }
+.tile.alerting .v, .tile.alerting .v.dim { color: var(--alert-text); }
+.tile.alerting .cap { color: var(--alert-text); opacity: .8; }
+
+.tile.power .head { display: flex; justify-content: space-between; align-items: baseline; }
+.tile.power .total {
+  font-family: 'Jost', sans-serif;
+  font-size: 48px;
+  line-height: 1;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.tile.power .total small { font-size: 28px; color: var(--label); font-weight: 400; margin-left: 6px; }
+.bars {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 65px;
+}
+.bars .b {
+  flex: 1;
+  background: var(--teak-light);
+  border-radius: 2px 2px 0 0;
+  min-height: 4px;
+}
+.bars .b.now { background: var(--walnut); }
+.bars.water .b { background: var(--sage); }
+.bars.water .b.now { background: var(--walnut); }
+.axis {
+  display: flex;
+  justify-content: space-between;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: .1em;
+  text-transform: uppercase;
+  color: var(--caption);
+}
+
+.m-footer {
+  flex: none;
+  padding: 0 65px 35px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 40px;
+  font-size: 30px;
+  color: var(--ink-mid);
+}
+.m-foot-left {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  min-width: 0;
+}
+.m-foot-right { flex: none; }
+.m-footer .dot {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  background: var(--teak);
+  flex: none;
+}
+.m-footer.empty { visibility: hidden; }
+
+/* ------------------------------------------------ commute + bird */
+
+.m-commute {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 30px;
+  color: var(--ink-mid);
+  min-width: 0;
+}
+.m-commute-text { min-width: 0; }
+.m-commute .route { color: var(--label); font-size: .82em; }
+
+/* Inline MDI glyphs inherit their colour from the text they sit beside. */
+.icon {
+  width: 1em;
+  height: 1em;
+  flex: none;
+  fill: currentColor;
+}
+.m-commute .icon { color: var(--teak); width: 1.15em; height: 1.15em; }
+
+.bird { display: flex; align-items: center; gap: 20px; min-width: 0; }
+.bird-img {
+  flex: none;
+  object-fit: cover;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, .06);
+}
+.bird-text { min-width: 0; }
+.bird-label {
+  font-weight: 600;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--caption);
+}
+.bird-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bird-meta { color: var(--label); }
+
+/* Morning reads name-then-photo: words first, photo closing the line. */
+.bird.small .bird-text { text-align: right; }
+.bird.small .bird-img { width: 74px; height: 74px; }
+.bird.small .bird-label { font-size: 19px; margin-bottom: 2px; }
+.bird.small .bird-name { font-size: 30px; color: var(--ink-mid); line-height: 1.1; }
+.bird.small .bird-meta { font-size: 21px; }
+
+/* ------------------------------------------------ evening */
+
+.e-body {
+  flex: 1;
+  display: flex;
+  padding: 57px 65px;
+  gap: 57px;
+  min-height: 0;
+}
+.e-left {
+  flex: 1.4;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.e-left .rows { margin-top: 44px; display: flex; flex-direction: column; gap: 30px; }
+.e-left .agenda-row .t { font-size: 61px; width: 175px; }
+.e-left .agenda-row .n { font-size: 65px; }
+.e-prep {
+  margin-top: auto;
+  background: var(--olive);
+  border-radius: var(--radius);
+  padding: 33px 39px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  color: #FAF7F0;
+}
+.e-prep .sec-label { color: var(--olive-label); }
+.e-prep .prep-text {
+  font-family: 'Jost', sans-serif;
+  font-size: 57px;
+  line-height: 1.28;
+  white-space: pre-line;
+}
+/* On a night with nothing to do, the box carries the bird instead of an
+   empty heading or a restatement of the agenda printed right above it. */
+.e-prep.bird-card { padding: 28px 33px; }
+.bird.evening { gap: 26px; }
+/* Photo leads here, unlike the morning strip where it closes the line. */
+.bird.evening .bird-img { order: -1; width: 128px; height: 128px; border-radius: 6px; }
+.bird.evening .bird-label { font-size: 24px; color: var(--olive-label); }
+.bird.evening .bird-name {
+  font-family: 'Jost', sans-serif;
+  font-size: 50px;
+  line-height: 1.15;
+  color: #FAF7F0;
+}
+.bird.evening .bird-meta { font-size: 26px; color: var(--olive-label); }
+.e-right {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 30px;
+  min-width: 0;
+}
+.e-card { padding: 35px 44px; display: flex; flex-direction: column; gap: 17px; }
+.e-card .big {
+  font-family: 'Jost', sans-serif;
+  font-size: 79px;
+  line-height: 1.05;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.e-card .sub { font-size: 30px; color: var(--ink-mid); }
+.e-card.alerting { background: var(--alert); }
+.e-card.alerting .big, .e-card.alerting .sub { color: var(--alert-text); }
+.e-card.alerting .sec-label { color: var(--alert-text); opacity: .8; }
+
+.e-usage { flex: 1; padding: 35px 44px; display: flex; flex-direction: column; justify-content: center; gap: 30px; min-height: 0; }
+.e-usage .chart { display: flex; flex-direction: column; gap: 15px; }
+.e-usage .head { display: flex; justify-content: space-between; align-items: baseline; }
+.e-usage .total {
+  font-family: 'Jost', sans-serif;
+  font-size: 48px;
+  line-height: 1;
+  color: var(--ink);
+}
+.e-usage .total small { font-size: 28px; color: var(--label); font-weight: 400; margin-left: 6px; }
+.e-usage .bars { height: 57px; }
+
+/* Gas has no hourly history to chart, so it rides along as a bare total. */
+.e-usage .chart.gas { gap: 0; }
+
+/* ------------------------------------------------ night */
+
+.screen.night { background: var(--night-bg); }
+.n-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 35px;
+  position: relative;
+}
+.n-clock {
+  font-family: 'Jost', sans-serif;
+  font-weight: 300;
+  font-size: 270px;
+  line-height: .84;
+  letter-spacing: -.03em;
+  color: var(--night-clock);
+}
+.n-temps {
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: .24em;
+  text-transform: uppercase;
+  color: var(--night-label);
+}
+.n-cond {
+  font-family: 'Jost', sans-serif;
+  font-size: 57px;
+  color: var(--night-warm);
+}
+.n-first {
+  position: absolute;
+  bottom: 52px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: .22em;
+  text-transform: uppercase;
+  color: var(--night-tertiary);
+}
+.n-closure {
+  margin-top: 34px;
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: .18em;
+  text-transform: uppercase;
+  color: var(--night-label);
+}
+/* An open door at night is the one thing on this screen worth a warm colour. */
+.n-closure.open { color: var(--night-warm); }
+
+.bird.night {
+  margin-top: 40px;
+  flex-direction: column;
+  gap: 14px;
+  text-align: center;
+}
+.bird.night .bird-label { font-size: 24px; color: var(--night-label); }
+.bird.night .bird-img {
+  width: 260px;
+  height: 260px;
+  border-radius: 10px;
+  opacity: .78;
+}
+.bird.night .bird-name {
+  font-family: 'Jost', sans-serif;
+  font-size: 38px;
+  color: var(--night-clock);
+}
+.bird.night .bird-meta {
+  font-size: 24px;
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--night-tertiary);
+}
+
+
+/* offline hint — tiny, unobtrusive */
+.stale {
+  position: absolute;
+  bottom: 10px;
+  right: 16px;
+  font-size: 18px;
+  color: var(--caption);
+  opacity: .7;
+}
+/* v2 additions */
+.tile .cap.top { margin-bottom: auto; }
+.tile.power .head .cap { width: min-content; }
+.n-hero { width: 100%; padding: 0 65px; flex: none; }
+.agenda-row .n.dim { color: var(--label); }
+
+/* v2 hardening: long server strings clamp inside their box instead of pushing the layout. */
+.e-left .agenda-row .t.allday { font-size: 24px; width: 175px; }
+.screen.compact .e-left .agenda-row .t.allday { font-size: 24px; }
+.m-advice .text, .e-prep .prep-text, .e-card .sub {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.m-advice .text { -webkit-line-clamp: 3; }
+.e-prep .prep-text { -webkit-line-clamp: 3; }
+.e-card .sub { -webkit-line-clamp: 2; }
+.e-card .big { overflow: hidden; text-overflow: ellipsis; padding-bottom: .16em; margin-bottom: -.16em; }
+.e-left { min-height: 0; }
+.e-prep { flex: none; }
+.m-foot-left > div:last-child, .m-commute-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.m-commute-text { display: block; }
+.n-cond { max-width: 1700px; text-align: center; }
+
+.m-foot-right { flex: 0 1 auto; min-width: 0; max-width: 45%; }
