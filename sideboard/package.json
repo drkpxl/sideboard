@@ -15,7 +15,7 @@
 		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
 		"test": "vitest run",
 		"test:parity": "node test/parity.mjs",
-		"shots": "node -e \"console.error('not implemented'); process.exit(1)\""
+		"shots": "node scripts/shots.mjs"
 	},
 	"devDependencies": {
 		"@playwright/test": "^1.65.1",
