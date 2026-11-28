@@ -1,0 +1,31 @@
+{
+	"name": "sideboard",
+	"version": "2.0.0-dev",
+	"private": true,
+	"type": "module",
+	"imports": {
+		"#lib": "./src/lib/index.js",
+		"#lib/*": "./src/lib/*"
+	},
+	"scripts": {
+		"dev": "vite dev",
+		"build": "vite build",
+		"preview": "vite preview",
+		"prepare": "svelte-kit sync || echo ''",
+		"check": "svelte-kit sync && svelte-check --tsconfig ./tsconfig.json",
+		"test": "node -e \"console.error('not implemented'); process.exit(1)\"",
+		"test:parity": "node -e \"console.error('not implemented'); process.exit(1)\"",
+		"shots": "node -e \"console.error('not implemented'); process.exit(1)\""
+	},
+	"devDependencies": {
+		"@playwright/test": "^1.65.1",
+		"@sveltejs/adapter-node": "^6.0.6",
+		"@sveltejs/kit": "^3.2.0",
+		"@sveltejs/vite-plugin-svelte": "^7.3.1",
+		"svelte": "^5.57.3",
+		"svelte-check": "^4.7.8",
+		"typescript": "^6.0.3",
+		"vite": "^8.3.8",
+		"vitest": "^5.1.2"
+	}
+}

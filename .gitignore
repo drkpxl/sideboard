@@ -3,3 +3,10 @@ notes/
 node_modules/
 .playwright-mcp/
 .DS_Store
+sideboard/build/
+sideboard/.svelte-kit/
+sideboard/test-results/
+sideboard/playwright-report/
+sideboard/blob-report/
+sideboard/playwright/.cache/
+vite.config.ts.timestamp-*
