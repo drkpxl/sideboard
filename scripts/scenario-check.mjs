@@ -81,8 +81,24 @@ function check(vm, a) {
   }
 }
 
+// Children are killed if this script is interrupted or killed, not only in the finally block.
+const children = new Set();
+function killAllNow() {
+  for (const c of children) {
+    try { c.kill('SIGKILL'); } catch { /* already gone */ }
+  }
+}
+process.on('exit', killAllNow);
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
+  process.on(sig, () => { killAllNow(); process.exit(130); });
+}
+
 function start(cmd, args, env) {
-  const child = spawn(cmd, args, { cwd: ROOT, env: { ...process.env, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  // TZ is UTC on purpose: the fixture house is in America/Denver, so code that used the
+  // machine's zone instead of the Home Assistant zone fails here, wherever this runs.
+  const child = spawn(cmd, args, { cwd: ROOT, env: { ...process.env, TZ: 'UTC', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
+  children.add(child);
+  child.on('exit', () => children.delete(child));
   child.log = '';
   child.stdout.on('data', d => { child.log += d; });
   child.stderr.on('data', d => { child.log += d; });

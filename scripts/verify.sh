@@ -29,7 +29,7 @@ step "repository"
 [ "$(git branch --show-current)" = "v2" ] && ok "on branch v2" || bad "not on branch v2"
 [ "$(git rev-parse main 2>/dev/null)" = "$MAIN_SHA" ] && ok "local main untouched" || bad "local main moved"
 [ "$(git rev-parse origin/main 2>/dev/null)" = "$MAIN_SHA" ] && ok "origin/main untouched" || bad "origin/main moved"
-[ -z "$(git ls-files notes .env)" ] && ok "notes/ and .env are untracked" || bad "notes/ or .env is tracked"
+[ -z "$(git ls-files | grep -E '(^|/)(notes/|\.env($|\.))' | grep -v '\.env\.example$' || true)" ] && ok "notes/ and .env are untracked" || bad "notes/ or .env is tracked"
 [ -z "$(git ls-files | grep -iE 'capture|\.har$' || true)" ] && ok "no capture files tracked" || bad "a capture file is tracked"
 
 step "secrets"
