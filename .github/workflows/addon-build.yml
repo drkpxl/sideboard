@@ -1,0 +1,159 @@
+name: Add-on image
+
+# Builds the Sideboard 2 add-on image for amd64 and arm64 from the sideboard/ folder
+# (the same context the Home Assistant Supervisor uses), then starts the amd64 image
+# and checks that it serves. Nothing is pushed to any registry.
+
+on:
+  push:
+    branches:
+      - v2
+    paths:
+      - 'sideboard/**'
+      - '.github/workflows/addon-build.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: addon-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  IMAGE: sideboard-beta:ci
+  SMOKE_PORT: '18091'
+
+jobs:
+  build:
+    name: Build, start and check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out the repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up QEMU for arm64
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+
+      - name: Set up Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      # Both architectures are built, so a build that only works on one fails here.
+      # push is false and there is no registry login: the result stays in the build cache.
+      - name: Build for amd64 and arm64 (nothing is pushed)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: sideboard
+          file: sideboard/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: false
+
+      # Same build again for amd64 only, now loaded into the local Docker so it can run.
+      # The layers come from the build cache of the step above.
+      - name: Load the amd64 image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: sideboard
+          file: sideboard/Dockerfile
+          platforms: linux/amd64
+          push: false
+          load: true
+          tags: ${{ env.IMAGE }}
+
+      - name: Show the Node version and ICU in the image
+        run: |
+          docker run --rm --entrypoint node "$IMAGE" -p "process.version + ' ' + new Intl.DateTimeFormat('es', { month: 'long', timeZone: 'UTC' }).format(0)"
+
+      # The Supervisor writes /data/options.json before it starts an add-on. Here a small
+      # file stands in for it. SUPERVISOR_TOKEN is not set and Home Assistant is a closed
+      # port, so the board has to serve in its offline state.
+      - name: Start the amd64 image with a small options file
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/data"
+          cat > "$RUNNER_TEMP/data/options.json" <<'JSON'
+          {
+            "weather_entity": "weather.test_home",
+            "family_calendar": "calendar.test_family",
+            "leak_sensors": ["binary_sensor.test_leak"],
+            "morning_start": "05:30",
+            "morning_end": "09:30",
+            "evening_start": "16:30",
+            "evening_end": "22:30",
+            "day_shows": "ambient"
+          }
+          JSON
+          docker run -d --name sideboard-smoke \
+            -p "127.0.0.1:${SMOKE_PORT}:8090" \
+            -v "$RUNNER_TEMP/data:/data" \
+            -e HA_URL=http://127.0.0.1:9 \
+            "$IMAGE"
+
+      - name: Check that /api/viewmodel answers 200 with JSON and / answers 200 with HTML
+        run: |
+          set -uo pipefail
+          base="http://127.0.0.1:${SMOKE_PORT}"
+          deadline=$((SECONDS + 60))
+          vm_ok=0
+          page_ok=0
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            if [ "$vm_ok" -eq 0 ]; then
+              code=$(curl -s -o "$RUNNER_TEMP/vm.json" -w '%{http_code} %{content_type}' "$base/api/viewmodel" || true)
+              if [[ "$code" == 200\ application/json* ]] && jq -e . "$RUNNER_TEMP/vm.json" > /dev/null 2>&1; then
+                vm_ok=1
+                echo "GET /api/viewmodel: $code, $(wc -c < "$RUNNER_TEMP/vm.json") bytes of JSON"
+              fi
+            fi
+            if [ "$page_ok" -eq 0 ]; then
+              code=$(curl -s -o "$RUNNER_TEMP/index.html" -w '%{http_code} %{content_type}' "$base/" || true)
+              if [[ "$code" == 200\ text/html* ]] && grep -qi '<html' "$RUNNER_TEMP/index.html"; then
+                page_ok=1
+                echo "GET /: $code, $(wc -c < "$RUNNER_TEMP/index.html") bytes of HTML"
+              fi
+            fi
+            if [ "$vm_ok" -eq 1 ] && [ "$page_ok" -eq 1 ]; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Within 60 seconds: /api/viewmodel ok=$vm_ok, / ok=$page_ok" >&2
+          exit 1
+
+      - name: Print the container log
+        if: failure()
+        run: docker logs sideboard-smoke || true
+
+      - name: Remove the container
+        if: always()
+        run: docker rm -f sideboard-smoke || true
+
+      # The Home Assistant base image starts s6-overlay, which scrubs the environment
+      # unless S6_KEEP_ENV=1. The check above runs without a token, so this one gives the
+      # container a dummy token and looks at the environment of the node process itself.
+      - name: Check that SUPERVISOR_TOKEN reaches the server process
+        run: |
+          set -euo pipefail
+          docker run -d --name sideboard-token \
+            -p "127.0.0.1:$((SMOKE_PORT + 1)):8090" \
+            -e SUPERVISOR_TOKEN=dummy-token-for-ci \
+            "$IMAGE"
+          for _ in $(seq 1 30); do
+            if curl -s -o /dev/null "http://127.0.0.1:$((SMOKE_PORT + 1))/api/viewmodel"; then break; fi
+            sleep 2
+          done
+          found=$(docker exec sideboard-token sh -c "tr '\\0' '\\n' < /proc/\$(pidof -s node)/environ | grep -c '^SUPERVISOR_TOKEN=dummy-token-for-ci\$'" || true)
+          echo "SUPERVISOR_TOKEN lines in the node process environment: ${found:-0}"
+          [ "${found:-0}" = "1" ]
+
+      - name: Print the container log of the token check
+        if: failure()
+        run: docker logs sideboard-token || true
+
+      - name: Remove the token check container
+        if: always()
+        run: docker rm -f sideboard-token || true
