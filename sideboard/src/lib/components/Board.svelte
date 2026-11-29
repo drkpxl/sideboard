@@ -24,6 +24,7 @@
 	import EveningScreen from '#lib/components/screens/EveningScreen.svelte';
 	import NightScreen from '#lib/components/screens/NightScreen.svelte';
 	import AmbientScreen from '#lib/components/ambient/AmbientScreen.svelte';
+	import SignScreen from '#lib/components/SignScreen.svelte';
 	import EmergencyScreen from '#lib/components/tiers/EmergencyScreen.svelte';
 	import { sound } from '#lib/client/sound.svelte.ts';
 
@@ -88,14 +89,10 @@
 </script>
 
 {#snippet view(s: Screen)}
-	{#if s === 'morning'}
-		<MorningScreen {vm} />
-	{:else if s === 'evening'}
-		<EveningScreen {vm} />
-	{:else if s === 'night'}
-		<NightScreen {vm} />
+	{#if s === 'morning' || s === 'evening' || s === 'ambient'}
+		<SignScreen llm={vm.llm} />
 	{:else}
-		<AmbientScreen {vm} />
+		<NightScreen {vm} />
 	{/if}
 {/snippet}
 

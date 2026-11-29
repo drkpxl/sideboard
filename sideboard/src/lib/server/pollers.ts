@@ -14,6 +14,15 @@ import { ha, haConfigured, initHa } from '#lib/server/ha.ts';
 import { getLocale, getHour12, resolveLocale } from '#lib/server/i18n.ts';
 import { broadcast } from '#lib/server/sse.ts';
 import {
+	getHeld,
+	getModelStatus,
+	runOnce,
+	safetyFromState,
+	setSafetyLines,
+	startModelLoop,
+	stopModelLoop
+} from '#lib/server/llm.ts';
+import {
 	S,
 	applyHaConfig,
 	applyStatesPoll,
@@ -269,6 +278,7 @@ function loop(fn: () => Promise<void>, ms: number, name: string): Promise<void> 
 			await fn();
 			S.lastError = null;
 			lastLogged.delete(name);
+			setSafetyLines(safetyFromState());
 		} catch (err) {
 			const msg = (err as Error).message;
 			S.lastError = `${name}: ${msg}`;
@@ -337,12 +347,31 @@ export function startPolling(): Promise<void> {
 		S.ready = true;
 		// One more frame so a client that connected mid-round sees the final state.
 		broadcast();
+		// New in 3: start the LLM recomposition loop after the first good poll round.
+		startModelLoop(llmFirstMs(), async () => {
+			const r = await runOnce(lastSafetyLines());
+			// Push a fresh frame so the tablet recomposes without waiting for the next states poll.
+			if (r.ok || r.error) broadcast();
+			return r;
+		});
 	});
+}
+
+/** The safety lines last computed, for the model loop's next run. */
+function lastSafetyLines(): string[] {
+	return safetyFromState();
+}
+
+/** Test seam: the first delay is `SIDEBOARD_LLM_FIRST_MS` when set. */
+export function llmFirstMs(): number {
+	const n = Number(process.env.SIDEBOARD_LLM_FIRST_MS);
+	return Number.isInteger(n) && n > 0 ? n : 2000;
 }
 
 /** Stop every poller and forget the start guard. */
 export function stopPolling(): void {
 	runtime.stop();
+	stopModelLoop();
 }
 
 /**

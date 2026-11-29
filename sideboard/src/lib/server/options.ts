@@ -137,6 +137,15 @@ export function optionsToConfig(o: AddonOptions): RawConfig {
 		nws: {
 			enabled: typeof o.nws_alerts === 'boolean' ? o.nws_alerts : true,
 			userAgent: str(o.nws_user_agent, 'day-board-addon')
+		},
+		llm: {
+			entities: list(o.llm_entities),
+			url: s(o.llm_url) ?? '',
+			apiKey: s(o.llm_api_key) ?? '',
+			model: s(o.llm_model) ?? '',
+			intervalMin: num(o.llm_interval_min, 15),
+			timeoutS: num(o.llm_timeout_s, 45),
+			context: s(o.llm_context) ?? ''
 		}
 	};
 }

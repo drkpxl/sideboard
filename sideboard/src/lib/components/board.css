@@ -59,6 +59,8 @@ body { font-family: 'Work Sans', sans-serif; }
   -webkit-touch-callout: none;
 }
 .board.night { background: var(--night-bg); }
+/* v3: the Sign screen is dark, so the board behind it is dark too. */
+.board:has(.sign) { background: #101014; }
 
 /* Fixed design stage. --fit is set by the client from the viewport; the default
    is exact for the 1280 by 800 target, so the server paint never jumps. */

@@ -1,5 +1,5 @@
 import type { RequestHandler } from './$types';
-import { getViewmodelJson, isReady } from '#lib/server/viewmodel.ts';
+import { getViewmodelJson, isReady, refreshViewmodel } from '#lib/server/viewmodel.ts';
 
 /**
  * 503 with `{}` until the first round of every poller has settled, then 200
@@ -9,5 +9,5 @@ import { getViewmodelJson, isReady } from '#lib/server/viewmodel.ts';
 export const GET: RequestHandler = () => {
 	const headers = { 'Content-Type': 'application/json', 'Cache-Control': 'no-cache' };
 	if (!isReady()) return new Response('{}', { status: 503, headers });
-	return new Response(getViewmodelJson(), { status: 200, headers });
+	return new Response(refreshViewmodel() ?? getViewmodelJson(), { status: 200, headers });
 };

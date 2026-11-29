@@ -164,16 +164,29 @@ export function trackedIds(): string[] {
 }
 
 /**
+ * The entity ids the LLM digest needs, on top of the board's own tracked set:
+ * the configured `llm.entities`. Imported lazily to avoid a config import cycle
+ * at module load; returns [] when no LLM block is configured.
+ */
+export function llmDigestIds(): string[] {
+	const llm = getConfig().llm;
+	if (!llm || !llm.entities.length) return [];
+	return llm.entities;
+}
+
+/**
  * Replace the tracked entities with those present in a `/api/states` answer.
  * An entity that vanished from HA vanishes from the map; one that never
  * existed is absent. Marks `haOk`.
  */
-export function applyStatesPoll(all: HaState[]): void {
-	const tracked = new Set(trackedIds());
+		// An entity that vanished from HA vanishes from the map; one that never
+	// existed is absent. Marks `haOk`.
+	export function applyStatesPoll(all: HaState[]): void {
+	const ids = new Set([...trackedIds(), ...llmDigestIds()]);
 	const next: HaStates = {};
 	for (const e of all) {
 		// A null or malformed entry in the list is skipped, not fatal.
-		if (e && typeof e.entity_id === 'string' && tracked.has(e.entity_id)) next[e.entity_id] = e;
+		if (e && typeof e.entity_id === 'string' && ids.has(e.entity_id)) next[e.entity_id] = e;
 	}
 	S.entities = next;
 	S.haOk = true;

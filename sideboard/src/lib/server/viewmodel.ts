@@ -27,6 +27,7 @@ import {
 	tomorrowCard
 } from '#lib/server/derive.ts';
 import { getClientStrings, getHour12, getLang, getLocale } from '#lib/server/i18n.ts';
+import { getHeld, getModelStatus } from '#lib/server/llm.ts';
 import { buildLayout, emptyLayout } from '#lib/server/layout.ts';
 import {
 	S,
@@ -40,7 +41,7 @@ import {
 import { dayPartOf } from '#lib/server/tiers/helpers.ts';
 import { computeTiers, offlineOnlyTiers } from '#lib/server/tiers/index.ts';
 import { addDays, fmtClock, zonedParts } from '#lib/server/time.ts';
-import type { Ambient, Layout, LegacyViewmodel, Screen, Tiers, Viewmodel } from '#lib/types.ts';
+import type { Ambient, Layout, LegacyViewmodel, LlmView, Screen, Tiers, Viewmodel } from '#lib/types.ts';
 
 /**
  * The screen to show now: the 1.x client `daypart()` moved to the server.
@@ -212,7 +213,21 @@ export function buildViewmodel(): Viewmodel {
 		ambient,
 		tiers,
 		screen: screen(),
-		layout: safeLayout(legacy, ambient, tiers)
+		layout: safeLayout(legacy, ambient, tiers),
+		llm: llmView()
+	};
+}
+
+/** New in 3: the held model composition and status, for the board and the stream. */
+function llmView(): LlmView {
+	const held = getHeld();
+	const st = getModelStatus();
+	return {
+		status: st.state,
+		at: st.at,
+		error: st.error,
+		model: st.model,
+		composition: held ? held.composition : null
 	};
 }
 
@@ -314,6 +329,7 @@ function fallbackViewmodel(): Viewmodel {
 		ambient: emptyAmbient(),
 		tiers: { emergency: [], actNow: [] },
 		screen: 'night',
-		layout: safeLayout(base, emptyAmbient(), { emergency: [], actNow: [] })
+		layout: emptyLayout(),
+		llm: { status: 'off', at: null, error: null, model: '', composition: null }
 	};
 }

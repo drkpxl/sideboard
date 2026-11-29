@@ -82,7 +82,23 @@ export interface RawEntities {
 	commuteSensor?: string | null;
 	workdaySensor?: string | null;
 	commutePresence?: string | null;
+	/** New in 3. Entity ids sent to the LLM in the digest. */
+	llmEntities?: (string | null)[] | null;
+	/** New in 3. Ollama chat endpoint URL. */
+	llmUrl?: string | null;
+	/** New in 3. Bearer key for the endpoint. */
+	llmApiKey?: string | null;
+	/** New in 3. Pinned model name. */
+	llmModel?: string | null;
+	/** New in 3. Minutes between recompositions. Default 15. */
+	llmIntervalMin?: number;
+	/** New in 3. Model call timeout seconds. Default 45. */
+	llmTimeoutS?: number;
+	/** New in 3. Free-text household context for the model. */
+	llmContext?: string | null;
 }
+
+/** Alias kept for the server modules: the normalised entities shape lives here. */
 
 /** Entity ids after normalising: lists are arrays, optional entities are `string | null`. */
 export interface Entities {
@@ -165,6 +181,26 @@ export interface RawConfig {
 	language?: string | null;
 	timeFormat?: string | number | null;
 	nws?: Partial<NwsConfig>;
+	/** New in 3. The LLM feed: digest entities, endpoint, key, model and cadence. */
+	llm?: LlmConfig;
+}
+
+/** New in 3. The LLM-first board's model configuration. */
+export interface LlmConfig {
+	/** Entity ids sent in the digest. Empty means the whole tracked set is sent. */
+	entities: string[];
+	/** Ollama chat endpoint, e.g. https://ollama.com/api/chat. Empty disables the model. */
+	url: string;
+	/** Bearer key. Empty sends no Authorization header. */
+	apiKey: string;
+	/** Pinned model name. Empty disables the model. */
+	model: string;
+	/** Minutes between recompositions. Default 15. */
+	intervalMin: number;
+	/** Model call timeout in seconds. Default 45. */
+	timeoutS: number;
+	/** Free-text household context sent with every digest. */
+	context: string;
 }
 
 /**
@@ -209,6 +245,8 @@ export interface Config {
 	/** Default `auto`. */
 	timeFormat: TimeFormat;
 	nws: NwsConfig;
+	/** New in 3. The LLM block. Undefined until configured. */
+	llm?: LlmConfig;
 }
 
 /**
@@ -254,6 +292,20 @@ export interface AddonOptions {
 	time_format?: string;
 	nws_alerts?: boolean;
 	nws_user_agent?: string;
+	/** New in 3. Entity ids the LLM sees in its digest each refresh. */
+	llm_entities?: string[];
+	/** New in 3. Ollama chat endpoint. Empty means the model never runs. */
+	llm_url?: string;
+	/** New in 3. API key for the endpoint, sent as a bearer token. */
+	llm_api_key?: string;
+	/** New in 3. The pinned model name. */
+	llm_model?: string;
+	/** New in 3. Minutes between recompositions. */
+	llm_interval_min?: number;
+	/** New in 3. Seconds a model call may take. */
+	llm_timeout_s?: number;
+	/** New in 3. Extra context the household wants the model to know. */
+	llm_context?: string;
 	/** New in 2. Indoor humidity sensor entity. */
 	indoor_humidity_entity?: string;
 	/** New in 2. Outdoor temperature sensor entity, used before the weather entity. */
@@ -745,4 +797,22 @@ export interface Viewmodel extends LegacyViewmodel {
 	/** The screen the server says to show now, from the day parts and the server clock. */
 	screen: Screen;
 	layout: Layout;
+	/** New in 3: the LLM-first board's held composition and model status. */
+	llm: LlmView;
+}
+
+/** New in 3. What the board holds from the model. */
+export interface LlmView {
+	/** off, waiting, live or error. */
+	status: 'off' | 'waiting' | 'live' | 'error';
+	/** ISO time of the last good composition, null before the first. */
+	at: string | null;
+	/** Scrubbed error text when status is error. */
+	error: string | null;
+	model: string;
+	/** The held composition, null when none. */
+	composition: {
+		cards: { role: 'hero' | 'stat' | 'line'; head: string; sub: string; label: string }[];
+		footer: string;
+	} | null;
 }

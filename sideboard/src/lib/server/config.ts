@@ -17,6 +17,7 @@ import type {
 	AddonOptions,
 	Config,
 	Entities,
+	LlmConfig,
 	RawConfig,
 	RawEntities,
 	Screen,
@@ -131,7 +132,29 @@ export function normalizeConfig(raw: RawConfig): Config {
 		nws: {
 			enabled: nws.enabled ?? false,
 			userAgent: nws.userAgent ?? 'day-board-addon'
-		}
+		},
+		llm: normalizeLlm(c.llm)
+	};
+}
+
+/** New in 3. The LLM block, normalised: wrong types fall back to defaults, never throw. */
+function normalizeLlm(raw: unknown): LlmConfig | undefined {
+	if (!raw || typeof raw !== 'object') return undefined;
+	const r = raw as Record<string, unknown>;
+	const str = (v: unknown): string => (typeof v === 'string' ? v.trim() : '');
+	const entities = Array.isArray(r.entities)
+		? r.entities
+				.filter((x): x is string => typeof x === 'string' && x.trim() !== '')
+				.map((x) => x.trim())
+		: [];
+	return {
+		entities,
+		url: str(r.url),
+		apiKey: str(r.apiKey),
+		model: str(r.model),
+		intervalMin: Math.min(240, Math.max(1, num(r.intervalMin, 15))),
+		timeoutS: Math.min(300, Math.max(5, num(r.timeoutS, 45))),
+		context: str(r.context)
 	};
 }
 

@@ -77,7 +77,7 @@ describe('buildViewmodel', () => {
 	it('has every 1.x key in the 1.x order, then the four v2 keys', () => {
 		setup({ now: '2026-03-11T19:00:00Z' });
 		const keys = Object.keys(buildViewmodel());
-		expect(keys).toEqual([...LEGACY_KEYS, 'ambient', 'tiers', 'screen', 'layout']);
+		expect(keys).toEqual([...LEGACY_KEYS, 'ambient', 'tiers', 'screen', 'layout', 'llm']);
 	});
 
 	it('is complete before any poll: haOk false, empty but well-formed sections', () => {
@@ -225,7 +225,7 @@ describe('the four v2 keys', () => {
 		const before = JSON.stringify(buildLegacy());
 		const vm = buildViewmodel();
 		const legacy = Object.fromEntries(
-			Object.entries(vm).filter(([k]) => !['ambient', 'tiers', 'screen', 'layout'].includes(k))
+			Object.entries(vm).filter(([k]) => !['ambient', 'tiers', 'screen', 'layout', 'llm'].includes(k))
 		);
 		expect(JSON.stringify(legacy)).toBe(before);
 		// The agenda still carries the literal 1.x all day string.
