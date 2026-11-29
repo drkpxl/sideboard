@@ -257,6 +257,7 @@
 					{/if}
 				</div>
 			{/each}
+			<p class="notice" data-setup="editor-key">{t.editorKey}</p>
 		</section>
 
 		<section class="group yaml" data-group="yaml">

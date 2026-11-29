@@ -10,6 +10,7 @@
 import { logClockMode, nowMs } from '#lib/server/clock.ts';
 import { getConfig, loadConfig } from '#lib/server/config.ts';
 import { hourlyDeltas, numeric, warningWorthy } from '#lib/server/derive.ts';
+import { editorStatesOk, startEditor, stopEditor } from '#lib/server/editor/loop.ts';
 import { ha, haConfigured, initHa } from '#lib/server/ha.ts';
 import { getLocale, getHour12, resolveLocale } from '#lib/server/i18n.ts';
 import { broadcast } from '#lib/server/sse.ts';
@@ -46,6 +47,8 @@ export async function pollStates(): Promise<void> {
 		throw new Error('HA /api/states -> answer is not a list');
 	}
 	applyStatesPoll(all);
+	// The editor's first run is a minute after this first happens. Safe to call every poll.
+	editorStatesOk();
 }
 
 function normEvent(e: any): CalEvent {
@@ -251,6 +254,7 @@ const runtime: Runtime = {
 	stop() {
 		for (const t of this.timers) clearInterval(t);
 		this.timers = [];
+		stopEditor();
 		this.started = false;
 		this.starting = null;
 	}
@@ -325,6 +329,8 @@ export async function fetchHaMeta(): Promise<void> {
 export function startPolling(): Promise<void> {
 	if (runtime.started) return Promise.resolve();
 	runtime.started = true;
+	// The editor's timer only arms here. Its first run waits for the first good states poll.
+	startEditor();
 	const firsts = [
 		loop(pollStates, 20000, 'states'),
 		loop(pollCalendar, 5 * 60000, 'calendar'),

@@ -167,7 +167,22 @@ export interface RawConfig {
 	nws?: Partial<NwsConfig>;
 	/** New in 2.x. `false` turns the /setup page off (404). Default true. */
 	setupPage?: boolean;
+	/** New in 2.x. `off` (default), `shadow` or `live`. See the editor. */
+	editorMode?: string | null;
+	/** New in 2.x. An Ollama chat endpoint. Blank means Ollama's cloud. */
+	editorUrl?: string | null;
+	/** New in 2.x. Sent as a bearer token when set. Never logged, never shown. */
+	editorApiKey?: string | null;
+	/** New in 2.x. One model name. Blank keeps the editor off. */
+	editorModel?: string | null;
+	/** New in 2.x. Minutes between runs, 5 to 120. Default 15. */
+	editorMinutes?: number;
+	/** New in 2.x. Entity ids that carry headlines (Home Assistant's feedreader). */
+	newsFeeds?: string[];
 }
+
+/** The editor's mode: `off` never runs, `shadow` runs and logs, `live` also shows the note. */
+export type EditorMode = 'off' | 'shadow' | 'live';
 
 /**
  * The one internal config shape (D3): the 1.x shape plus the new optional
@@ -213,6 +228,18 @@ export interface Config {
 	nws: NwsConfig;
 	/** False answers 404 on /setup. Missing means true. */
 	setupPage?: boolean;
+	/** The editor settings are always set by `normalizeConfig`. They are optional in the type only so a hand built config (a test fixture) needs none: read them with `editorSettings`. Default `off`. */
+	editorMode?: EditorMode;
+	/** Default Ollama's cloud chat endpoint. */
+	editorUrl?: string;
+	/** Empty when unset. A secret: never put it in a viewmodel, a page or a log. */
+	editorApiKey?: string;
+	/** Empty keeps the editor off. */
+	editorModel?: string;
+	/** 5 to 120. Default 15. */
+	editorMinutes?: number;
+	/** Entity ids that carry headlines. Default none. */
+	newsFeeds?: string[];
 }
 
 /**
@@ -280,6 +307,18 @@ export interface AddonOptions {
 	sensor_silent_hours?: number | null;
 	/** New in 2. 0.6 to 1.4, clamped by `normalizeConfig`. */
 	ui_scale?: number;
+	/** New in 2.x. `off` (default), `shadow` or `live`. */
+	editor_mode?: string;
+	/** New in 2.x. An Ollama chat endpoint. Blank means Ollama's cloud. */
+	editor_url?: string;
+	/** New in 2.x. A secret. Stored by Home Assistant with the add-on options. */
+	editor_api_key?: string;
+	/** New in 2.x. One model name. Blank keeps the editor off. */
+	editor_model?: string;
+	/** New in 2.x. 5 to 120, default 15. */
+	editor_minutes?: number;
+	/** New in 2.x. Entity ids that carry headlines. */
+	news_feeds?: string[];
 }
 
 // ---------------------------------------------------------------------------
@@ -545,6 +584,22 @@ export interface Layout {
 	actNow: ActNowPaint;
 	/** The hero the client paints in place of `actNow` when it has had no frame from the server for 90 seconds (D16). One ready line, localised. Always present. */
 	offline: ActNowPaint;
+	/**
+	 * The editor's one line, or null. Set only in `live` mode, while the editor's last valid pick has
+	 * not expired, Home Assistant is answering and no Emergency is showing. Not painted yet.
+	 */
+	notable: Notable | null;
+}
+
+/** One line the editor chose, ready to paint. */
+export interface Notable {
+	/** Two words, in the board's language: "Worth knowing" or "Para saber". */
+	label: string;
+	/** The line, at most 60 characters, one line. */
+	text: string;
+	kind: 'weather' | 'calendar' | 'headline' | 'house';
+	/** When the line stops being worth showing, ISO 8601. */
+	until: string;
 }
 
 /**

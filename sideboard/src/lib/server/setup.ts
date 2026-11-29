@@ -22,6 +22,7 @@ import {
 } from '../../routes/setup/yaml.ts';
 import type { GroupId, Words } from '../../routes/setup/words.ts';
 import type { Config, HaState, HaStates } from '#lib/types.ts';
+import { DEFAULT_EDITOR_URL, editorSettings } from '#lib/server/config.ts';
 
 export { ENTITY_ID, OPTION_SPECS, OTHER, PLACE, optionsFromPairs, optionsToYaml, yamlString };
 export type { Options, PlaceRow };
@@ -34,10 +35,11 @@ export type { Options, PlaceRow };
  * lower case), `flag` is a fact the catalog recorded from an attribute.
  */
 export interface Clause {
+	/** A domain, or `*` for any. */
 	domain: string;
 	classes?: readonly string[];
 	units?: readonly string[];
-	flag?: 'alerts' | 'commonName';
+	flag?: 'alerts' | 'commonName' | 'headlines';
 }
 
 const MINUTES = ['min', 'mins', 'minute', 'minutes'];
@@ -88,7 +90,9 @@ export const FIT: Readonly<Record<string, readonly Clause[]>> = {
 	birdnet_sensor: [{ domain: 'sensor', flag: 'commonName' }],
 	commute_sensor: [{ domain: 'sensor', units: MINUTES }],
 	workday_sensor: [{ domain: 'binary_sensor' }],
-	commute_presence: [{ domain: 'person' }, { domain: 'device_tracker' }]
+	commute_presence: [{ domain: 'person' }, { domain: 'device_tracker' }],
+	// Headlines: any entity whose attributes carry a string `title` or a list `titles`.
+	news_feeds: [{ domain: '*', flag: 'headlines' }]
 };
 
 /**
@@ -115,6 +119,13 @@ export function catalogEntryOf(e: HaState): CatalogEntry {
 	const flags: string[] = [];
 	if (Array.isArray(a.Alerts)) flags.push('alerts');
 	if (typeof a.CommonName === 'string') flags.push('commonName');
+	// A feed: a non-empty string `title` (a feedreader event) or a list `titles` with a string in it.
+	if (
+		(typeof a.title === 'string' && a.title.trim() !== '') ||
+		(Array.isArray(a.titles) && a.titles.some((t) => typeof t === 'string' && t.trim() !== ''))
+	) {
+		flags.push('headlines');
+	}
 	return {
 		id: e.entity_id,
 		name: attrString(a, 'friendly_name') || e.entity_id,
@@ -128,7 +139,7 @@ export function catalogEntryOf(e: HaState): CatalogEntry {
 const domainOf = (id: string): string => id.slice(0, Math.max(0, id.indexOf('.')));
 
 function clauseFits(c: Clause, e: CatalogEntry): boolean {
-	if (domainOf(e.id) !== c.domain) return false;
+	if (c.domain !== '*' && domainOf(e.id) !== c.domain) return false;
 	if (c.classes && !c.classes.includes(e.deviceClass)) return false;
 	if (c.units && !c.units.includes(e.unit.toLowerCase())) return false;
 	if (c.flag && !e.flags.includes(c.flag)) return false;
@@ -165,6 +176,7 @@ function padTime(v: string): string {
  */
 export function configToOptions(c: Config): Options {
 	const e = c.entities;
+	const editor = editorSettings(c);
 	return {
 		weather_entity: e.weather ?? '',
 		outdoor_weather_entity: e.outdoorWeather ?? '',
@@ -212,7 +224,13 @@ export function configToOptions(c: Config): Options {
 		language: c.language ?? '',
 		time_format: c.timeFormat,
 		nws_alerts: c.nws.enabled,
-		nws_user_agent: c.nws.userAgent
+		nws_user_agent: c.nws.userAgent,
+		editor_mode: editor.mode,
+		// Blank when it is Ollama's cloud, the default, so the YAML leaves the key out.
+		editor_url: editor.url === DEFAULT_EDITOR_URL ? '' : editor.url,
+		editor_model: editor.model,
+		editor_minutes: editor.minutes,
+		news_feeds: [...editor.feeds]
 	};
 }
 
@@ -305,7 +323,8 @@ export const GROUPS: readonly { id: GroupId; keys: readonly string[] }[] = [
 	{ id: 'calendars', keys: ['family_calendar', 'bins_source'] },
 	{ id: 'safety', keys: ['leak_sensors', 'co_sensors', 'smoke_sensors'] },
 	{ id: 'doors', keys: ['door_sensors', 'garage_doors'] },
-	{ id: 'commute', keys: ['commute_sensor', 'workday_sensor', 'commute_presence'] }
+	{ id: 'commute', keys: ['commute_sensor', 'workday_sensor', 'commute_presence'] },
+	{ id: 'news', keys: ['news_feeds'] }
 ];
 
 /** The options whose checkboxes carry a place field. */

@@ -53,7 +53,21 @@ The port can be changed under **Network** on the **Configuration** tab.
 
 ## Files
 
-The beta maps the add-on configuration folder of Home Assistant, read and write, at `/config` in the container. Nothing is written there yet. It is reserved for a later phase.
+The beta maps the add-on configuration folder of Home Assistant, read and write, at `/config` in the container. Only the editor uses it: it makes `interests.md` and `policy.md` there the first time it runs, and reads them again on every run. The editor's log, `editions.jsonl`, is kept in `/data`, which is private to the add-on.
+
+## The editor
+
+The editor is off by default. When it is on, the add-on gathers a short list of things it already knows (the weather, the next calendar events, headlines from the feeds you name and a few readings from the house) every `editor_minutes` minutes and asks one model whether any of them is worth one line on the wall right now. Picking nothing is the usual answer. The add-on checks the answer in code before anything is shown. The Emergency and Act now lines are never decided by the model.
+
+To turn it on:
+
+1. Set `editor_model` to one model name, and `editor_url` to an Ollama chat endpoint if it is not Ollama's cloud (a server on your network looks like `http://192.168.1.20:11434/api/chat`). Put the key for the endpoint in `editor_api_key` if it needs one. The key is sent only as a bearer key to that address, and it is never shown on a page or written to the log.
+2. Set `news_feeds` to the entities that carry headlines: a feedreader `event` entity, or a sensor with a `titles` list. The `/setup` page lists the ones that fit. Up to eight headlines are used and no link is ever opened.
+3. Set `editor_mode` to `shadow` first. The editor runs and keeps its log, and the board does not change. Open `/review` to see every run, what was sent and what the model answered. Set it to `live` when you like what it picks: the line is then put in the viewmodel as `layout.notable`.
+
+What leaves the house on each run: the date, the weekday, the time, the screen showing, the Emergency and Act now lines (so the model does not repeat them), the candidates (plain sentences, with calendar event names and headlines), and the first 2000 characters of `interests.md` and of `policy.md`. No entity id, token, link, coordinate or address is sent.
+
+Edit `interests.md` and `policy.md` in the `/config` folder of the add-on to say in plain words what your household cares about and how high the bar is. The editor reads them again on every run.
 
 ## Problems
 

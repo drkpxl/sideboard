@@ -8,7 +8,7 @@
  */
 
 import { nowMs } from '#lib/server/clock.ts';
-import { getConfig } from '#lib/server/config.ts';
+import { editorSettings, getConfig } from '#lib/server/config.ts';
 import { haConfigured } from '#lib/server/ha.ts';
 import { getHour12, getLocale, resolveLocale } from '#lib/server/i18n.ts';
 import { toCatalogEntry, type CatalogEntry } from '#lib/server/setup.ts';
@@ -164,6 +164,8 @@ export function trackedIds(): string[] {
 		e.workdaySensor,
 		e.commutePresence
 	].filter((x): x is string => Boolean(x));
+	// The feeds the editor reads headlines from: their `title` and `titles` attributes stay on the server.
+	ids.push(...editorSettings().feeds);
 	return [...new Set(ids)];
 }
 

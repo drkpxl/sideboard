@@ -469,3 +469,76 @@ describe('config.yaml', () => {
 		}
 	});
 });
+
+describe('the editor options', () => {
+	const cfg = (o: Record<string, unknown>) => normalizeConfig(optionsToConfig(o as AddonOptions));
+
+	it('are off, empty and at their defaults for a 1.1.0 options file', () => {
+		const c = normalizeConfig(optionsToConfig(OPTIONS_110));
+		expect(c.editorMode).toBe('off');
+		expect(c.editorUrl).toBe('https://ollama.com/api/chat');
+		expect(c.editorApiKey).toBe('');
+		expect(c.editorModel).toBe('');
+		expect(c.editorMinutes).toBe(15);
+		expect(c.newsFeeds).toEqual([]);
+		for (const bad of [{}, null, [], 'text', 7]) expect(cfg(bad as never).editorMode).toBe('off');
+	});
+
+	it('are read from the flat snake_case keys', () => {
+		const c = cfg({
+			editor_mode: 'live',
+			editor_url: ' http://127.0.0.1:11434/api/chat ',
+			editor_api_key: ' key-value ',
+			editor_model: ' test-model:1b ',
+			editor_minutes: 30,
+			news_feeds: ['event.test_feed', ' sensor.test_titles ', '', 4, 'event.test_feed']
+		});
+		expect(c).toMatchObject({
+			editorMode: 'live',
+			editorUrl: 'http://127.0.0.1:11434/api/chat',
+			editorApiKey: 'key-value',
+			editorModel: 'test-model:1b',
+			editorMinutes: 30,
+			newsFeeds: ['event.test_feed', 'sensor.test_titles']
+		});
+		expect(cfg({ editor_mode: 'shadow' }).editorMode).toBe('shadow');
+	});
+
+	it('read a mode that is not one of the three as off, and are case blind', () => {
+		for (const m of ['', 'on', 'yes', 'LIVE?', 7, null, true]) expect(cfg({ editor_mode: m }).editorMode, String(m)).toBe('off');
+		expect(cfg({ editor_mode: 'LIVE' }).editorMode).toBe('live');
+		expect(cfg({ editor_mode: ' Shadow ' }).editorMode).toBe('shadow');
+	});
+
+	it('clamp the minutes to 5 to 120 and fall back to 15', () => {
+		expect(cfg({ editor_minutes: 1 }).editorMinutes).toBe(5);
+		expect(cfg({ editor_minutes: 500 }).editorMinutes).toBe(120);
+		expect(cfg({ editor_minutes: 12.4 }).editorMinutes).toBe(12);
+		expect(cfg({ editor_minutes: '20' }).editorMinutes).toBe(20);
+		for (const m of [null, '', 'soon', NaN, {}, []]) expect(cfg({ editor_minutes: m }).editorMinutes, String(m)).toBe(15);
+	});
+
+	it('use Ollama\u2019s cloud for a blank or missing address, and a list that is not a list is empty', () => {
+		for (const u of [undefined, null, '', '   ', 7]) expect(cfg({ editor_url: u }).editorUrl).toBe('https://ollama.com/api/chat');
+		expect(cfg({ news_feeds: 'event.test_feed' }).newsFeeds).toEqual([]);
+		expect(cfg({ news_feeds: null }).newsFeeds).toEqual([]);
+	});
+
+	it('survive normalizeConfig when given as the raw shape, a hand written config', () => {
+		const c = normalizeConfig({ editorMode: 'shadow', editorModel: 'm', editorMinutes: 7, newsFeeds: ['event.a_b'] });
+		expect(c).toMatchObject({ editorMode: 'shadow', editorModel: 'm', editorMinutes: 7, newsFeeds: ['event.a_b'] });
+	});
+
+	it('load from a 1.1.0 options file through the real loader, and stay off', () => {
+		const d = fs.mkdtempSync(path.join(os.tmpdir(), 'sideboard-options-'));
+		try {
+			const file = path.join(d, 'options.json');
+			fs.writeFileSync(file, JSON.stringify(OPTIONS_110));
+			const c = loadConfigFrom({ optionsPath: file, configPath: null, searchDirs: [d] });
+			expect(c.editorMode).toBe('off');
+			expect(c.newsFeeds).toEqual([]);
+		} finally {
+			fs.rmSync(d, { recursive: true, force: true });
+		}
+	});
+});

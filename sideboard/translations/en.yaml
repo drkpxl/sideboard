@@ -147,5 +147,26 @@ configuration:
   time_format:
     name: "Clock format"
     description: "Choose auto, 12 or 24 for the clock: when left out, auto follows the language of the board."
+  setup_page:
+    name: "Setup page"
+    description: "Serves the /setup page, which only reads and changes nothing: turn it off to answer 404 there."
+  editor_mode:
+    name: "Editor mode"
+    description: "Off does nothing. Shadow asks the model on a timer and keeps a log, and the board does not change. Live also shows the one line it picks. The /review page shows the log."
+  editor_url:
+    name: "Editor model address"
+    description: "An Ollama chat endpoint: when left out, Ollama's cloud at https://ollama.com/api/chat is used. A server on your network looks like http://192.168.1.20:11434/api/chat."
+  editor_api_key:
+    name: "Editor model key"
+    description: "Sent to the model address as a bearer key: leave it empty for a local server. It stays with the add-on options and is never shown on a page or written to the log."
+  editor_model:
+    name: "Editor model"
+    description: "One model name, as the model address knows it. When empty, the editor stays off."
+  editor_minutes:
+    name: "Minutes between editor runs"
+    description: "How often the editor looks, from 5 to 120 minutes: when left out, 15 is used."
+  news_feeds:
+    name: "News feeds"
+    description: "Entities in Home Assistant that carry headlines, like a feedreader event such as event.example_feed or a sensor with a titles attribute. Up to eight headlines are used."
 network:
   8090/tcp: "Web address of the board, which the tablet opens (the default is 8091 so that it sits beside Sideboard 1)"

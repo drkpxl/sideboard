@@ -139,6 +139,13 @@ export function optionsToConfig(o: AddonOptions): RawConfig {
 			userAgent: str(o.nws_user_agent, 'day-board-addon')
 		},
 		// Safe to omit: the /setup page is on unless the key says false.
-		setupPage: o.setup_page !== false
+		setupPage: o.setup_page !== false,
+		// The editor is off unless the mode says otherwise. Every key is safe to omit.
+		editorMode: s(o.editor_mode),
+		editorUrl: s(o.editor_url),
+		editorApiKey: s(o.editor_api_key),
+		editorModel: s(o.editor_model),
+		editorMinutes: numOrNull(o.editor_minutes) ?? undefined,
+		newsFeeds: list(o.news_feeds)
 	};
 }

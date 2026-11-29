@@ -108,10 +108,25 @@ function configSection(name: string): Record<string, unknown> {
 
 // ------------------------------------------------------------------------- the key table
 
+/** In the schema and not in the table, on purpose: the page cannot be seen while `setup_page` is false, and the editor key is a secret. */
+const NOT_IN_TABLE = ['setup_page', 'editor_api_key'];
+
 describe('the option table against config.yaml', () => {
-	it('names exactly the keys of the schema, and setup_page is not one of them', () => {
-		const schema = Object.keys(configSection('schema')).filter((k) => k !== 'setup_page');
+	it('names exactly the keys of the schema, except setup_page and the editor key', () => {
+		const schema = Object.keys(configSection('schema')).filter((k) => !NOT_IN_TABLE.includes(k));
 		expect([...OPTION_SPECS.map((s) => s.key)].sort()).toEqual([...schema].sort());
+	});
+
+	it('is in the order of config.yaml: the keys of options, then the keys only in the schema', () => {
+		const options = Object.keys(configSection('options'));
+		const schema = Object.keys(configSection('schema'));
+		const expected = [...options, ...schema.filter((k) => !options.includes(k))].filter((k) => !NOT_IN_TABLE.includes(k));
+		expect(OPTION_SPECS.map((s) => s.key)).toEqual(expected);
+	});
+
+	it('has no editor key in the table, and the key is a password in the schema', () => {
+		expect(OPTION_SPECS.map((s) => s.key)).not.toContain('editor_api_key');
+		expect(configSection('schema').editor_api_key).toBe('password?');
 	});
 
 	it('agrees with the schema on which entity options may be empty, and on the number ranges', () => {
@@ -149,7 +164,8 @@ describe('the option table against config.yaml', () => {
 			'calendars',
 			'safety',
 			'doors',
-			'commute'
+			'commute',
+			'news'
 		]);
 		for (const k of entityKeys) expect(FIT[k], k).toBeTruthy();
 	});
@@ -285,6 +301,23 @@ const MATCH: Record<string, { yes: ReturnType<typeof ce>[]; no: ReturnType<typeo
 	commute_presence: {
 		yes: [ce('person.test_p'), ce('device_tracker.test_d')],
 		no: [ce('sensor.test_person'), ce('binary_sensor.test_presence', { device_class: 'presence' })]
+	},
+	news_feeds: {
+		yes: [
+			// a feedreader event: a string `title`
+			ce('event.test_feed', { title: 'Test headline', event_type: 'feedreader' }),
+			// a sensor with a list `titles`
+			ce('sensor.test_titles', { titles: ['Test headline one', 'Test headline two'] }),
+			// any domain counts when the attribute is there
+			ce('sensor.test_title_text', { title: 'Another test headline' })
+		],
+		no: [
+			ce('event.test_empty_title', { title: '  ' }),
+			ce('sensor.test_title_number', { title: 4 }),
+			ce('sensor.test_titles_numbers', { titles: [1, 2] }),
+			ce('sensor.test_titles_text', { titles: 'not a list' }),
+			ce('sensor.test_plain')
+		]
 	}
 };
 
@@ -652,9 +685,22 @@ describe('options to config to options', () => {
 			language: 'es',
 			time_format: '24',
 			nws_alerts: false,
-			nws_user_agent: 'sideboard-test (contact@example.test)'
+			nws_user_agent: 'sideboard-test (contact@example.test)',
+			editor_mode: 'live',
+			news_feeds: ['event.test_feed'],
+			editor_url: 'http://127.0.0.1:11434/api/chat',
+			editor_model: 'test-model:1b',
+			editor_minutes: 45
 		};
 		expect(throughApp(filled)).toEqual(filled);
+	});
+
+	it('shows the default editor address as blank, so the YAML leaves it out', () => {
+		expect(throughApp({ editor_url: 'https://ollama.com/api/chat' }).editor_url).toBe('');
+		expect(throughApp({}).editor_url).toBe('');
+		expect(throughApp({}).editor_mode).toBe('off');
+		expect(throughApp({}).editor_minutes).toBe(15);
+		expect(throughApp({}).news_feeds).toEqual([]);
 	});
 
 	it('writes a single digit hour as two digits, as the schema wants', () => {
@@ -722,7 +768,12 @@ const EXAMPLE: Options = {
 	language: 'yes',
 	time_format: '12',
 	nws_alerts: true,
-	nws_user_agent: 'sideboard test: (contact@example.test) #1 caf\u00e9'
+	nws_user_agent: 'sideboard test: (contact@example.test) #1 caf\u00e9',
+	editor_mode: 'shadow',
+	news_feeds: ['event.test_feed', 'sensor.test_titles'],
+	editor_url: 'http://127.0.0.1:11434/api/chat',
+	editor_model: 'test-model:1b',
+	editor_minutes: 30
 };
 
 describe('the YAML', () => {
@@ -792,7 +843,23 @@ describe('the YAML', () => {
 	it('the default config (through the app and back) writes a YAML that parses to the same options', () => {
 		const back = throughApp(configSection('options'));
 		const parsed = parseYaml(optionsToYaml(back));
-		for (const [k, v] of Object.entries(back)) if (v !== null) expect(parsed[k], k).toEqual(v);
+		const leftOut = (k: string, v: unknown) => v === null || (v === '' && OPTION_SPECS.find((s) => s.key === k)?.omitBlank === true);
+		for (const [k, v] of Object.entries(back)) if (!leftOut(k, v)) expect(parsed[k], k).toEqual(v);
+		// The defaults do not name a model address or a model, so the YAML leaves both out.
+		expect(parsed).not.toHaveProperty('editor_url');
+		expect(parsed).not.toHaveProperty('editor_model');
+	});
+
+	it('leaves a blank editor address and model out, and never writes the editor key', () => {
+		const text = optionsToYaml({ ...EXAMPLE, editor_url: '', editor_model: '  ', editor_api_key: 'secret-key-value' });
+		expect(text).not.toContain('editor_url');
+		expect(text).not.toContain('editor_model');
+		expect(text).not.toContain('editor_api_key');
+		expect(text).not.toContain('secret-key-value');
+		expect(text).toContain('editor_mode: shadow\n');
+		expect(text).toContain('editor_minutes: 30\n');
+		expect(text).toContain('news_feeds:\n  - event.test_feed\n  - sensor.test_titles\n');
+		expect(optionsToYaml({ ...EXAMPLE, editor_mode: 'off' })).toContain('editor_mode: "off"\n');
 	});
 });
 
@@ -895,7 +962,7 @@ describe('GET /setup', () => {
 		expect(a.model.yaml).toContain('weather_entity: weather.test_home');
 		setup();
 		const b = (await load(event())) as { model: SetupModel };
-		expect(b.model.groups).toHaveLength(8);
+		expect(b.model.groups).toHaveLength(9);
 	});
 
 	it('follows the locale, and ?lang= overrides it', async () => {
@@ -975,5 +1042,60 @@ describe('the page words', () => {
 describe('every entity option has help text of one line', () => {
 	it('has no line breaks', () => {
 		for (const w of [WORDS.en, WORDS.es]) for (const o of Object.values(w.options)) expect(o.help).not.toContain('\n');
+	});
+});
+
+// ------------------------------------------------------------------------ the editor on /setup
+
+describe('the news feeds and the editor key on /setup', () => {
+	const feeds = [
+		haState('event.test_feed', '2026-03-11T18:00:00+00:00', {
+			friendly_name: 'Test Feed',
+			title: 'Test headline',
+			description: 'Test description',
+			event_type: 'feedreader'
+		}),
+		haState('sensor.test_titles', '3', { friendly_name: 'Test Titles', titles: ['Test one', 'Test two'] }),
+		haState('sensor.test_no_feed', '3', { friendly_name: 'Test Not A Feed' })
+	];
+
+	it('offers as a checkbox list exactly the entities with a title or a titles list', () => {
+		const m = model(world({}, feeds));
+		const r = row(m, 'news_feeds');
+		expect(r.multi).toBe(true);
+		expect(r.choices.map((c) => c.id).sort()).toEqual(['event.test_feed', 'sensor.test_titles']);
+		expect(m.groups.find((g) => g.id === 'news')?.rows.map((x) => x.key)).toEqual(['news_feeds']);
+	});
+
+	it('ticks the configured feeds and puts them in the YAML', () => {
+		const config = setup({ now: '2026-03-11T19:00:00Z', config: { newsFeeds: ['event.test_feed'] } });
+		const m = model(world({}, feeds), { config });
+		expect(row(m, 'news_feeds').choices.find((c) => c.id === 'event.test_feed')?.selected).toBe(true);
+		expect(row(m, 'news_feeds').choices.find((c) => c.id === 'sensor.test_titles')?.selected).toBe(false);
+		expect(m.yaml).toContain('news_feeds:\n  - event.test_feed\n');
+	});
+
+	it('says in one line, in both languages, that the key is set in the Configuration tab', () => {
+		expect(model(world()).t.editorKey).toMatch(/Configuration tab/);
+		expect(model(world(), { lang: 'es' }).t.editorKey).toMatch(/pestaña Configuración/);
+	});
+
+	it('never carries the key: not in the model, not in the YAML, not in the page load', async () => {
+		const secret = 'secret-key-value-123';
+		const config = setup({
+			now: '2026-03-11T19:00:00Z',
+			config: { editorApiKey: secret, editorModel: 'test-model', editorMode: 'shadow' }
+		});
+		const m = model(world({}, feeds), { config });
+		expect(JSON.stringify(m)).not.toContain(secret);
+		expect(m.yaml).not.toContain('editor_api_key');
+		expect(m.yaml).toContain('editor_model: test-model\n');
+		const out = (await load({
+			url: new URL('http://127.0.0.1/setup?f=1&editor_api_key=other-secret-456'),
+			parent: async () => ({ vm: { locale: 'en-US' } })
+		} as never)) as { model: SetupModel };
+		expect(JSON.stringify(out)).not.toContain(secret);
+		expect(JSON.stringify(out)).not.toContain('other-secret-456');
+		expect(out.model.yaml).not.toContain('editor_api_key');
 	});
 });
