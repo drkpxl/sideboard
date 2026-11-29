@@ -1,78 +1,137 @@
 <script lang="ts">
 	/**
-	 * The v3 calm screen, direction D (The Sign): dark, one giant hero word or
-	 * number, a short sub, then a stat row. The composition comes from the model
-	 * and arrives on `vm.llm`. Safety (emergency and act-now tiers) is rendered
-	 * by Board above this layer and preempts it.
+	 * The v3 calm screen (The Sign): a fixed 1920x1200 architectural grid read
+	 * from 15 feet away. Light mode by day (sunrise+15 to sunset-15), dark by
+	 * night. Every zone has an explicit grid row budget so nothing can wrap onto
+	 * a second row, collide with neighbors, or clip labels off the bottom.
+	 * Safety (Emergency and Act now tiers) is rendered by Board above this layer.
 	 */
 	import type { LlmView } from '#lib/types.ts';
 	import { clock } from '#lib/client/clock.svelte.ts';
 
 	let { llm }: { llm: LlmView } = $props();
 
-	const hero = $derived(llm.composition?.cards.find((c) => c.role === 'hero') ?? null);
-	const rest = $derived(llm.composition?.cards.filter((c) => c.role !== 'hero') ?? []);
-	const footer = $derived(llm.composition?.footer ?? '');
-	const fill = $derived(llm.composition?.fill ?? 'roomy');
+	const comp = $derived(llm.composition);
+	const hero = $derived(comp?.hero ?? null);
+	const focus = $derived(comp?.focus ?? null);
+	const stats = $derived((comp?.stats ?? []).slice(0, 3));
+	const footer = $derived(comp?.footer ?? '');
 
-	function clockText(): string {
+	function formatNow(): { time: string; date: string } {
 		const d = new Date(clock.nowMs ?? Date.now());
-		return new Intl.DateTimeFormat('en-US', {
-			hour: 'numeric',
-			minute: '2-digit',
-			hour12: true
-		}).format(d);
+		return {
+			time: new Intl.DateTimeFormat('en-US', {
+				hour: 'numeric',
+				minute: '2-digit',
+				hour12: true
+			}).format(d),
+			date: new Intl.DateTimeFormat('en-US', {
+				weekday: 'short',
+				month: 'short',
+				day: 'numeric'
+			}).format(d)
+		};
 	}
-	const stamp = $derived(clockText());
+
+	const nowLabel = $derived(formatNow());
 	const composedAt = $derived(
-		llm.at ? new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(llm.at)) : null
+		llm.at
+			? new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' }).format(new Date(llm.at))
+			: null
 	);
+
+	function heroSizeClass(text: string): string {
+		const n = Array.from(text).length;
+		if (n <= 4) return 'sz-xl';
+		if (n <= 6) return 'sz-lg';
+		if (n <= 8) return 'sz-md';
+		return 'sz-sm';
+	}
+
+	function focusSizeClass(text: string): string {
+		const n = Array.from(text).length;
+		if (n <= 16) return 'fz-lg';
+		if (n <= 26) return 'fz-md';
+		return 'fz-sm';
+	}
+
+	function statSizeClass(text: string): string {
+		const n = Array.from(text).length;
+		if (n <= 7) return 'vz-lg';
+		if (n <= 10) return 'vz-md';
+		return 'vz-sm';
+	}
+
+	const hasStats = $derived(stats.length > 0 && (llm.status === 'live' || llm.status === 'error'));
 </script>
 
-<div class="sign" class:light={llm.lightWindow} class:fill-full={fill === 'full'} class:fill-tight={fill === 'tight'} data-screen="sign">
+<div
+	class="sign"
+	class:light={llm.lightWindow}
+	class:no-stats={!hasStats}
+	data-screen="sign"
+>
 	<header class="top">
-		<div class="clock">{stamp}</div>
-		<div class="stamp">{composedAt ? `composed ${composedAt}` : ''}</div>
+		<div class="top-left">
+			<span class="clock">{nowLabel.time}</span>
+			<span class="date">{nowLabel.date}</span>
+		</div>
+		<div class="stamp">{composedAt ? `updated ${composedAt}` : ''}</div>
 	</header>
 
 	{#if llm.status === 'error'}
-		<section class="pane model-down">
-			<div class="hero-word dim">MODEL</div>
-			<div class="sub">The model is not answering right now</div>
-			<div class="err">{llm.error ?? ''}</div>
-			{#if rest.length}
-				<div class="row">
-					{#each rest.slice(0, 4) as c (c.head)}
-						<div class="stat"><div class="n">{c.head}</div><div class="l">{c.label || c.sub}</div></div>
-					{/each}
-				</div>
-			{/if}
+		<section class="stage-main solo model-down">
+			<div class="kicker">Model status</div>
+			<div class="hero-value dim sz-lg">MODEL</div>
+			<div class="hero-sub">The model is not answering right now</div>
+			{#if llm.error}<div class="err">{llm.error}</div>{/if}
 		</section>
 	{:else if hero}
-		<section class="pane">
-			<div class="hero-word">{hero.head}</div>
-			{#if hero.sub}<div class="sub">{hero.sub}</div>{/if}
-			{#if rest.length}
-				<div class="row">
-					{#each rest.slice(0, 4) as c (c.head)}
-						<div class="stat">
-							<div class="n">{c.head}</div>
-							<div class="l">{c.role === 'line' ? c.sub : c.label}</div>
-						</div>
-					{/each}
+		{#if focus}
+			<section class="stage-main split">
+				<div class="hero-col">
+					<div class="kicker">{hero.label}</div>
+					<div class={`hero-value ${heroSizeClass(hero.value)}`}>{hero.value}</div>
+					{#if hero.sub}<div class="hero-sub">{hero.sub}</div>{/if}
 				</div>
-			{/if}
-		</section>
+				<div class="focus-col">
+					<div class="kicker">{focus.label}</div>
+					<div class={`focus-head ${focusSizeClass(focus.head)}`}>{focus.head}</div>
+					{#if focus.sub}<div class="focus-sub">{focus.sub}</div>{/if}
+				</div>
+			</section>
+		{:else}
+			<section class="stage-main solo">
+				<div class="kicker">{hero.label}</div>
+				<div class={`hero-value ${heroSizeClass(hero.value)}`}>{hero.value}</div>
+				{#if hero.sub}<div class="hero-sub">{hero.sub}</div>{/if}
+			</section>
+		{/if}
 	{:else}
-		<section class="pane">
-			<div class="hero-word dim">{llm.status === 'live' ? 'QUIET' : 'WAKING'}</div>
-			<div class="sub">{llm.status === 'live' ? 'Nothing worth the wall right now' : 'Asking the model what matters'}</div>
+		<section class="stage-main solo">
+			<div class="kicker">Sideboard</div>
+			<div class="hero-value dim sz-lg">{llm.status === 'live' ? 'QUIET' : 'WAKING'}</div>
+			<div class="hero-sub">
+				{llm.status === 'live' ? 'Nothing worth the wall right now' : 'Asking the model what matters'}
+			</div>
+		</section>
+	{/if}
+
+	{#if hasStats}
+		<section class="stats-row" style:--cols={stats.length}>
+			{#each stats as s, i (`${i}-${s.label}`)}
+				<div class="stat">
+					<div class="stat-label">{s.label}</div>
+					<div class={`stat-value ${statSizeClass(s.value)}`}>{s.value}</div>
+					{#if s.note}<div class="stat-note">{s.note}</div>{/if}
+				</div>
+			{/each}
 		</section>
 	{/if}
 
 	<footer class="foot">
-		<span>{footer}</span>
-		<span>sideboard</span>
+		<span class="foot-text">{footer}</span>
+		<span class="brand">sideboard</span>
 	</footer>
 </div>
 
@@ -80,178 +139,306 @@
 	.sign {
 		position: absolute;
 		inset: 0;
-		display: flex;
-		flex-direction: column;
-		background: #101014;
-		color: #f5f2ea;
-		font-family: 'Jost', 'Work Sans', system-ui, sans-serif;
-		padding: 84px 96px;
+		width: 1920px;
+		height: 1200px;
+		padding: 56px 76px;
 		box-sizing: border-box;
+		overflow: hidden;
+		display: grid;
+		grid-template-rows: 76px minmax(0, 1fr) 252px 52px;
+		gap: 28px;
+		font-family: 'Jost', 'Work Sans', system-ui, sans-serif;
 		z-index: 2;
+
+		/* Dark mode defaults (evening / night). */
+		--bg: #101014;
+		--fg: #f5f2ea;
+		--label: #bab5ab;
+		--sub: #cbc6bc;
+		--dim: #8a857c;
+		--rule: rgba(245, 242, 234, 0.2);
+		--rule-soft: rgba(245, 242, 234, 0.12);
+		--err: #d98d59;
+
+		background: var(--bg);
+		color: var(--fg);
 	}
-	/* Light mode: 15 minutes after sunrise and 15 before sunset. Paper white, near-black text. */
+
+	.sign.no-stats {
+		grid-template-rows: 76px minmax(0, 1fr) 52px;
+	}
+
+	/* Daytime light mode: sunrise + 15 min through sunset - 15 min. */
 	.sign.light {
-		background: #faf7f0;
-		color: #1d1a16;
+		--bg: #faf7f0;
+		--fg: #181613;
+		--label: #4f483f;
+		--sub: #3f3932;
+		--dim: #736a5e;
+		--rule: rgba(24, 22, 19, 0.24);
+		--rule-soft: rgba(24, 22, 19, 0.12);
+		--err: #9a3b1e;
 	}
-	.sign.light .clock,
-	.sign.light .stamp,
-	.sign.light .sub,
-	.sign.light .stat .l,
-	.sign.light .foot {
-		color: var(--dim);
-	}
-	.sign.light .hero-word.dim {
-		color: var(--dim);
-	}
-	.sign.light .row {
-		border-top-color: #1d1a16;
-	}
-	.sign.light {
-		--rule: #1d1a16;
-	}
-	.sign.light .err {
-		color: #9a3b1e;
-	}
-	/* Brighter at night, darker by day: the mode owns the dim text colour. */
-	:global(html:has(.sign.light)) .sign,
-	:global(body:has(.sign.light)) .sign {
-		--dim: #6f675c;
-	}
-	.sign {
-		--dim: #a8a49b;
-	}
-	:global(html:has(.sign)), :global(body:has(.sign)) {
+
+	:global(html:has(.sign)),
+	:global(body:has(.sign)) {
 		background: #101014;
 	}
-	:global(html:has(.sign.light)), :global(body:has(.sign.light)) {
+	:global(html:has(.sign.light)),
+	:global(body:has(.sign.light)) {
 		background: #faf7f0;
 	}
+
+	/* ------------------------------------------------ Row 1: Header */
 	.top {
 		display: flex;
 		justify-content: space-between;
 		align-items: baseline;
-	}
-	.clock {
-		font-size: 96px;
-		font-weight: 300;
-		color: var(--dim);
-	}
-	.stamp {
-		font-size: 40px;
-		letter-spacing: 0.2em;
-		text-transform: uppercase;
-		color: var(--dim);
-	}
-	.pane {
-		flex: 1;
-		display: flex;
-		flex-direction: column;
-		justify-content: center;
-		gap: 56px;
-		min-height: 0;
-	}
-	.hero-word {
-		font-size: 340px;
-		font-weight: 700;
-		line-height: 0.95;
-		letter-spacing: -0.01em;
-		overflow-wrap: anywhere;
-		max-height: 100%;
-		overflow: hidden;
-	}
-	.hero-word.dim {
-		color: var(--dim);
-	}
-	.sub {
-		font-size: 88px;
-		font-weight: 400;
-		color: var(--dim);
-		max-height: 100%;
-		overflow: hidden;
-	}
-	.err {
-		font-size: 44px;
-		color: #b0764a;
-		max-width: 1400px;
-	}
-	.row {
-		display: flex;
-		gap: 110px;
-		border-top: 4px solid var(--rule, #2a2a31);
-		padding-top: 48px;
-		flex-wrap: wrap;
-		flex: none;
-		min-height: 0;
-	}
-	.stat {
+		gap: 32px;
 		min-width: 0;
 		overflow: hidden;
 	}
-	.stat .n {
-		font-size: 150px;
-		font-weight: 600;
-		white-space: nowrap;
-		text-overflow: clip;
-		overflow: hidden;
+	.top-left {
+		display: flex;
+		align-items: baseline;
+		gap: 28px;
+		min-width: 0;
 	}
-	.stat .l {
-		font-size: 44px;
-		letter-spacing: 0.14em;
+	.clock {
+		font-size: 68px;
+		font-weight: 400;
+		line-height: 1;
+		color: var(--fg);
+		white-space: nowrap;
+	}
+	.date {
+		font-size: 40px;
+		font-weight: 400;
+		line-height: 1;
+		color: var(--label);
+		white-space: nowrap;
+	}
+	.stamp {
+		font-size: 28px;
+		font-weight: 500;
+		letter-spacing: 0.16em;
 		text-transform: uppercase;
 		color: var(--dim);
-		margin-top: 10px;
+		white-space: nowrap;
 	}
+
+	/* ------------------------------------------------ Row 2: Main Stage */
+	.stage-main {
+		min-width: 0;
+		min-height: 0;
+		overflow: hidden;
+	}
+
+	.stage-main.split {
+		display: grid;
+		grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+		gap: 64px;
+		align-items: center;
+	}
+
+	.stage-main.solo {
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 18px;
+	}
+
+	.hero-col,
+	.focus-col {
+		min-width: 0;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+		gap: 18px;
+		overflow: hidden;
+	}
+
+	.focus-col {
+		border-left: 3px solid var(--rule);
+		padding-left: 60px;
+	}
+
+	.kicker {
+		font-size: 38px;
+		font-weight: 600;
+		line-height: 1.1;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+		color: var(--label);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.hero-value {
+		font-weight: 700;
+		line-height: 0.92;
+		letter-spacing: -0.02em;
+		color: var(--fg);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.hero-value.dim {
+		color: var(--dim);
+	}
+
+	/* Split hero sizes (column width ~820px, height budget 624px). */
+	.split .hero-value.sz-xl { font-size: 280px; }
+	.split .hero-value.sz-lg { font-size: 205px; }
+	.split .hero-value.sz-md { font-size: 155px; }
+	.split .hero-value.sz-sm { font-size: 124px; }
+
+	/* Solo hero sizes (full width 1768px, height budget 624px or 904px). */
+	.solo .hero-value.sz-xl { font-size: 380px; }
+	.solo .hero-value.sz-lg { font-size: 290px; }
+	.solo .hero-value.sz-md { font-size: 220px; }
+	.solo .hero-value.sz-sm { font-size: 175px; }
+
+	.hero-sub {
+		font-size: 52px;
+		font-weight: 400;
+		line-height: 1.2;
+		color: var(--sub);
+		display: -webkit-box;
+		line-clamp: 2;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+	.solo .hero-sub {
+		font-size: 64px;
+	}
+
+	.focus-head {
+		font-weight: 600;
+		line-height: 1.08;
+		letter-spacing: -0.01em;
+		color: var(--fg);
+		display: -webkit-box;
+		line-clamp: 2;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+		overflow-wrap: break-word;
+	}
+	.focus-head.fz-lg { font-size: 100px; }
+	.focus-head.fz-md { font-size: 84px; }
+	.focus-head.fz-sm { font-size: 70px; }
+
+	.focus-sub {
+		font-size: 46px;
+		font-weight: 400;
+		line-height: 1.22;
+		color: var(--sub);
+		display: -webkit-box;
+		line-clamp: 2;
+		-webkit-line-clamp: 2;
+		-webkit-box-orient: vertical;
+		overflow: hidden;
+	}
+
+	.err {
+		font-size: 38px;
+		color: var(--err);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	/* ------------------------------------------------ Row 3: Fixed 1-Row Stat Strip */
+	.stats-row {
+		display: grid;
+		grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+		gap: 52px;
+		border-top: 3px solid var(--rule);
+		padding-top: 24px;
+		min-width: 0;
+		min-height: 0;
+		overflow: hidden;
+		align-content: start;
+	}
+
+	.stat {
+		min-width: 0;
+		min-height: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		overflow: hidden;
+	}
+
+	.stat-label {
+		font-size: 34px;
+		font-weight: 600;
+		line-height: 1.15;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: var(--label);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.stat-value {
+		font-weight: 600;
+		line-height: 1.04;
+		min-height: 112px;
+		display: flex;
+		align-items: center;
+		letter-spacing: -0.01em;
+		color: var(--fg);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+	.stat-value.vz-lg { font-size: 108px; }
+	.stat-value.vz-md { font-size: 86px; }
+	.stat-value.vz-sm { font-size: 70px; }
+
+	.stat-note {
+		font-size: 36px;
+		font-weight: 400;
+		line-height: 1.18;
+		color: var(--sub);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	/* ------------------------------------------------ Row 4: Footer */
 	.foot {
 		display: flex;
 		justify-content: space-between;
-		font-size: 40px;
-		color: var(--dim);
-		letter-spacing: 0.08em;
-		text-transform: uppercase;
-	}
-	/* The model picks how full the wall is. full: hero dominates the height. tight: pack smaller. */
-	.sign.fill-full .pane {
-		justify-content: space-evenly;
-		gap: 24px;
+		align-items: center;
+		gap: 40px;
+		border-top: 2px solid var(--rule-soft);
+		padding-top: 10px;
+		min-width: 0;
 		overflow: hidden;
 	}
-	.sign.fill-full .hero-word {
-		font-size: 560px;
-		max-height: 560px;
+	.foot-text {
+		font-size: 34px;
+		font-weight: 400;
+		line-height: 1.1;
+		color: var(--sub);
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		min-width: 0;
 	}
-	.sign.fill-full .sub {
-		font-size: 110px;
-		max-height: 220px;
-	}
-	.sign.fill-full .stat .n {
-		font-size: 190px;
-		max-height: 200px;
-	}
-	.sign.fill-full .stat .l {
-		font-size: 52px;
-	}
-	.sign.fill-full .row {
-		gap: 140px;
-		padding-top: 56px;
-	}
-	.sign.fill-tight .pane {
-		gap: 36px;
-	}
-	.sign.fill-tight .hero-word {
-		font-size: 200px;
-	}
-	.sign.fill-tight .sub {
-		font-size: 64px;
-	}
-	.sign.fill-tight .stat .n {
-		font-size: 110px;
-	}
-	.sign.fill-tight .stat .l {
-		font-size: 36px;
-	}
-	.sign.fill-tight .row {
-		gap: 80px;
-		padding-top: 32px;
+	.brand {
+		font-size: 28px;
+		font-weight: 500;
+		letter-spacing: 0.18em;
+		text-transform: uppercase;
+		color: var(--dim);
+		flex: none;
 	}
 </style>

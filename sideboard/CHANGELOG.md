@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.4
+
+- **Fixed-grid Sign architecture (zero overflow, zero hidden labels).** Replaced the flex-wrap layout with a strict 1920×1200 CSS Grid (`header / main / 1-row stats / footer`). The main stage splits into Hero + right-side Focus (next event, headline, or house alert) to use the full widescreen canvas cleanly without leaving empty space or wrapping stats off the bottom. Labels sit above every value (hero, focus, and all 1–3 bottom stats) and are required by the validator.
+- **Deterministic digest filtering.** Explicit local `day_of_week`, `is_weekend`, and `is_workday`. Stock markets are excluded from both `markets` and `entities` on weekends, holidays, and whenever closed with a stale tick. Noisy float states are rounded; closed doors, idle appliances, weekend work commutes, water-pipe temperatures, and uint32 power-meter wrap glitches are filtered out before the model sees them.
+- **Strict bounding-box QA.** Added `test/sign-qa.mjs` verifying viewport containment, zero pairwise overlap, single-row stats, and zero horizontal clipping across 1280×657 and 1280×800 viewports.
+
 ## 3.0.3
 
 - **Fits the fixed tablet.** The validator caps heads at what fits the 1280x657 wall: hero 12 characters, stat 20, line 40. The prompt tells the model the display size and that longer heads overflow. CSS clips anything that still wraps (hero and sub max-height, stat nowrap), so the wall never scrolls past the tablet edge.

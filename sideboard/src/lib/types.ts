@@ -802,6 +802,31 @@ export interface Viewmodel extends LegacyViewmodel {
 }
 
 /** New in 3. What the board holds from the model. */
+export interface LlmHero {
+	label: string;
+	value: string;
+	sub: string;
+}
+
+export interface LlmFocus {
+	label: string;
+	head: string;
+	sub: string;
+}
+
+export interface LlmStat {
+	label: string;
+	value: string;
+	note: string;
+}
+
+export interface LlmComposition {
+	hero: LlmHero;
+	focus: LlmFocus | null;
+	stats: LlmStat[];
+	footer: string;
+}
+
 export interface LlmView {
 	/** off, waiting, live or error. */
 	status: 'off' | 'waiting' | 'live' | 'error';
@@ -811,11 +836,7 @@ export interface LlmView {
 	error: string | null;
 	model: string;
 	/** The held composition, null when none. */
-	composition: {
-		cards: { role: 'hero' | 'stat' | 'line'; head: string; sub: string; label: string }[];
-		footer: string;
-		fill: 'full' | 'roomy' | 'tight';
-	} | null;
-	/** True within 15 min after sunrise or before sunset: the board paints light mode. */
+	composition: LlmComposition | null;
+	/** True from 15 min after sunrise to 15 min before sunset: the board paints light mode. */
 	lightWindow: boolean;
 }

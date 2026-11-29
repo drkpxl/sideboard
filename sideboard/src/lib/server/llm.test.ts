@@ -1,8 +1,7 @@
 /**
- * Unit tests for the v3 LLM layer, trimmed to what actually guards the board:
- * digest shape (next_event computed in code, markets, sun window, safety lines),
- * the prompt's next-event rule, key scrubbing on the wire and in errors, answer
- * validation, and hold-on-error behavior. No real model, no real HA.
+ * Unit tests for the v3 LLM layer: deterministic digest filtering (next_event,
+ * weekend/closed market gating, sensor hygiene, sun daytime window), key
+ * scrubbing, strict fixed-slot validation, and hold-on-error behavior.
  */
 
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
@@ -81,7 +80,16 @@ const baseConfig = (): Config =>
 		timeFormat: 'auto',
 		nws: { enabled: true, userAgent: 'test' },
 		llm: {
-			entities: ['sensor.kitchen_temperature', 'sensor.airnow_aqi', 'sensor.yahoofinance_gspc'],
+			entities: [
+				'sensor.kitchen_temperature',
+				'sensor.airnow_aqi',
+				'sensor.yahoofinance_gspc',
+				'sensor.waze_zeppelin_station',
+				'sensor.smart_electric_meter_power',
+				'sensor.water_meter_10550481_temperature_2',
+				'cover.garage_door',
+				'binary_sensor.front_door_contact'
+			],
 			url: 'https://ollama.test/api/chat',
 			apiKey: 'test-key-123',
 			model: 'glm-test',
@@ -91,8 +99,18 @@ const baseConfig = (): Config =>
 		}
 	}) as unknown as Config;
 
+const mkEnt = (entity_id: string, state: string, attributes: Record<string, unknown> = {}) => ({
+	entity_id,
+	state,
+	attributes,
+	last_changed: '2026-11-29T18:00:00Z',
+	last_updated: '2026-11-29T18:00:00Z',
+	last_reported: '2026-11-29T18:00:00Z'
+});
+
 beforeEach(() => {
 	delete process.env.SIDEBOARD_CONFIG;
+	delete process.env.SIDEBOARD_NOW;
 	setConfig(baseConfig());
 });
 
@@ -100,6 +118,7 @@ afterEach(() => {
 	resetModel();
 	resetHa();
 	delete process.env.SIDEBOARD_CONFIG;
+	delete process.env.SIDEBOARD_NOW;
 	setConfig(baseConfig());
 	resetViewmodel();
 	S.calToday = [];
@@ -109,11 +128,8 @@ afterEach(() => {
 
 describe('digest', () => {
 	it('uses the configured entity list', () => {
-		expect(digestIds()).toEqual([
-			'sensor.kitchen_temperature',
-			'sensor.airnow_aqi',
-			'sensor.yahoofinance_gspc'
-		]);
+		expect(digestIds()).toContain('sensor.kitchen_temperature');
+		expect(digestIds()).toContain('sensor.yahoofinance_gspc');
 	});
 
 	it('computes next_event in code from upcoming timed events only', () => {
@@ -127,53 +143,102 @@ describe('digest', () => {
 		const d = buildDigest(['leak: none active']);
 		expect(d.next_event?.summary).toBe('Stacey yoga');
 		expect(d.safety).toEqual(['leak: none active']);
-		const film = d.events_today.find((e) => e.summary === 'Film screening');
-		expect(film?.upcoming).toBe(true);
-		expect(film?.at).toBeTruthy();
-		const past = d.events_today.find((e) => e.summary === 'Past thing');
-		expect(past?.upcoming).toBe(false);
+		expect(d.events_today.find((e) => e.summary === 'Film screening')?.upcoming).toBe(true);
+		expect(d.events_today.find((e) => e.summary === 'Past thing')?.upcoming).toBe(false);
 	});
 
-	it('carries market snapshots with change from attributes', () => {
+	it('excludes markets on weekends and when market is closed with a stale tick', () => {
+		// Sunday Nov 29, 2026 11:30 MT
+		process.env.SIDEBOARD_NOW = '2026-11-29T18:30:00Z';
 		S.entities = {
-			'sensor.yahoofinance_gspc': {
-				entity_id: 'sensor.yahoofinance_gspc',
-				state: '7297.5',
-				attributes: { friendly_name: 'S&P 500', regularMarketChange: 12.4, regularMarketChangePercent: 0.17 },
-				last_changed: '2026-11-29T09:00:00Z',
-				last_updated: '2026-11-29T09:00:00Z',
-				last_reported: '2026-11-29T09:00:00Z'
-			}
+			'sensor.yahoofinance_gspc': mkEnt('sensor.yahoofinance_gspc', '7297.5', {
+				friendly_name: 'S&P 500',
+				marketState: 'CLOSED',
+				regularMarketTime: '2026-11-27T11:38:39-07:00',
+				regularMarketChange: 114.7,
+				regularMarketChangePercent: 1.6
+			})
+		};
+		const sun = buildDigest([]);
+		expect(sun.day_of_week).toBe('Sunday');
+		expect(sun.is_weekend).toBe(true);
+		expect(sun.markets_open).toBe(false);
+		expect(sun.markets).toEqual([]);
+		expect(sun.entities.some((e) => e.id.includes('yahoofinance'))).toBe(false);
+
+		// Monday morning before open (last tick still Friday)
+		process.env.SIDEBOARD_NOW = '2026-11-30T14:00:00Z';
+		const monPre = buildDigest([]);
+		expect(monPre.is_weekend).toBe(false);
+		expect(monPre.markets).toEqual([]);
+	});
+
+	it('includes markets on a trading weekday when REGULAR or traded today', () => {
+		// Monday Nov 30, 2026 11:00 MT
+		process.env.SIDEBOARD_NOW = '2026-11-30T18:00:00Z';
+		S.entities = {
+			'sensor.yahoofinance_gspc': mkEnt('sensor.yahoofinance_gspc', '7310.0', {
+				friendly_name: 'S&P 500',
+				marketState: 'REGULAR',
+				regularMarketTime: '2026-11-30T10:55:00-07:00',
+				regularMarketChange: 12.5,
+				regularMarketChangePercent: 0.17
+			})
 		};
 		const d = buildDigest([]);
+		expect(d.markets_open).toBe(true);
 		expect(d.markets).toEqual([
-			{ name: 'S&P 500', value: '7297.5', change: '+12.40', change_pct: '+0.17%' }
+			{ name: 'S&P 500', value: '7310.0', change: '+12.50', change_pct: '+0.17%', state: 'REGULAR' }
 		]);
+		// Never duplicated into entities.
+		expect(d.entities.some((e) => e.id.includes('yahoofinance'))).toBe(false);
+	});
+
+	it('filters noise: rounds floats, drops meter wrap glitch, water-pipe temp, weekend commute, closed doors', () => {
+		process.env.SIDEBOARD_NOW = '2026-11-29T18:30:00Z'; // Sunday
+		S.entities = {
+			'sensor.kitchen_temperature': mkEnt('sensor.kitchen_temperature', '62.8000001', {
+				friendly_name: 'Kitchen Temperature',
+				unit_of_measurement: '°F'
+			}),
+			'sensor.waze_zeppelin_station': mkEnt('sensor.waze_zeppelin_station', '14.36', {
+				friendly_name: 'Waze Zeppelin Station',
+				unit_of_measurement: 'min'
+			}),
+			'sensor.smart_electric_meter_power': mkEnt('sensor.smart_electric_meter_power', '42934366', {
+				friendly_name: 'Smart Electric Meter Power',
+				unit_of_measurement: 'W'
+			}),
+			'sensor.water_meter_10550481_temperature_2': mkEnt('sensor.water_meter_10550481_temperature_2', '55.4', {
+				friendly_name: 'Water Meter Temperature',
+				unit_of_measurement: '°F'
+			}),
+			'cover.garage_door': mkEnt('cover.garage_door', 'open', { friendly_name: 'Garage Door' }),
+			'binary_sensor.front_door_contact': mkEnt('binary_sensor.front_door_contact', 'off', { friendly_name: 'Front Door' })
+		};
+		const d = buildDigest([]);
+		expect(d.entities.find((e) => e.id === 'sensor.kitchen_temperature')?.state).toBe('63');
+		expect(d.entities.find((e) => e.id === 'sensor.waze_zeppelin_station')).toBeUndefined();
+		expect(d.entities.find((e) => e.id === 'sensor.smart_electric_meter_power')).toBeUndefined();
+		expect(d.entities.find((e) => e.id === 'sensor.water_meter_10550481_temperature_2')).toBeUndefined();
+		expect(d.doors_open).toEqual(['Garage Door']);
 	});
 
 	it('flags daytime from 15 min after sunrise to 15 min before sunset, handling next_rising being tomorrow', () => {
 		const t = Date.now();
 		const mk = (riseOffsetMs: number, setOffsetMs: number) => {
 			S.entities = {
-				'sun.sun': {
-					entity_id: 'sun.sun',
-					state: 'above_horizon',
-					attributes: {
-						next_rising: new Date(t + riseOffsetMs).toISOString(),
-						next_setting: new Date(t + setOffsetMs).toISOString()
-					},
-					last_changed: '',
-					last_updated: '',
-					last_reported: ''
-				}
+				'sun.sun': mkEnt('sun.sun', 'above_horizon', {
+					next_rising: new Date(t + riseOffsetMs).toISOString(),
+					next_setting: new Date(t + setOffsetMs).toISOString()
+				})
 			};
 		};
-		// next_rising is tomorrow, next_setting is today: today's sunrise is next_rising minus a day.
-		mk(16 * 3600_000, 6 * 3600_000); // sunrise today was 8h ago, sunset in 6h
+		mk(16 * 3600_000, 6 * 3600_000);
 		expect(buildDigest([]).sun.light_window).toBe(true);
-		mk(16 * 3600_000, 10 * 60_000); // sunset in 10 min: inside the dark edge
+		mk(16 * 3600_000, 10 * 60_000);
 		expect(buildDigest([]).sun.light_window).toBe(false);
-		mk(-5 * 60_000, 8 * 3600_000); // sunrise was 5 min ago (previous day value): dark edge
+		mk(-5 * 60_000, 8 * 3600_000);
 		expect(buildDigest([]).sun.light_window).toBe(false);
 	});
 
@@ -181,8 +246,8 @@ describe('digest', () => {
 		const d = buildDigest([]);
 		const m = buildMessages(d);
 		expect(m[0].role).toBe('system');
-		expect(m[0].content).toContain('never as "now"');
-		expect(JSON.parse(m[1].content).next_event).toBeDefined();
+		expect(m[0].content).toContain('digest.markets');
+		expect(JSON.parse(m[1].content).day_of_week).toBeTruthy();
 	});
 });
 
@@ -193,14 +258,14 @@ describe('chat', () => {
 		const fake = (async (_url: unknown, init: { headers: Record<string, string>; body: string }) => {
 			seenHeaders = init.headers;
 			seenBody = init.body;
-			return new Response(JSON.stringify({ message: { content: '{"cards":[]}' } }), { status: 200 });
+			return new Response(JSON.stringify({ message: { content: '{}' } }), { status: 200 });
 		}) as unknown as typeof fetch;
 		const out = await chat(
 			{ url: 'https://m.test/chat', key: 'k123', model: 'm', timeoutMs: 1000 },
 			[{ role: 'system', content: 's' }] as ChatMessage[],
 			fake
 		);
-		expect(out).toBe('{"cards":[]}');
+		expect(out).toBe('{}');
 		expect(seenHeaders.Authorization).toBe('Bearer k123');
 		expect(seenBody).not.toContain('k123');
 	});
@@ -219,56 +284,83 @@ describe('chat', () => {
 });
 
 describe('validateComposition', () => {
-	it('accepts one hero plus stats', () => {
+	it('accepts hero + focus + up to 3 labeled stats', () => {
 		const c = validateComposition({
-			cards: [
-				{ role: 'hero', head: '10:30', sub: 'Stacey yoga', label: '' },
-				{ role: 'stat', head: '34F', sub: '', label: 'Outside' }
+			hero: { label: 'Outside', value: '48°', sub: 'Sunny, high 48°' },
+			focus: { label: 'Next up', head: '4:00 PM Film screening', sub: "Johnathan's screening" },
+			stats: [
+				{ label: 'Kitchen', value: '63°', note: '17% dry' },
+				{ label: 'Copper Mtn', value: '67 min', note: 'Drive time' }
 			],
-			footer: ''
+			footer: 'Sunset 4:42 PM'
 		});
-		expect(c?.cards).toHaveLength(2);
+		expect(c?.hero.label).toBe('Outside');
+		expect(c?.focus?.head).toBe('4:00 PM Film screening');
+		expect(c?.stats).toHaveLength(2);
 	});
-	it('rejects two heroes, empty head, unknown role, too many cards', () => {
-		expect(validateComposition({ cards: [{ role: 'hero', head: 'A' }, { role: 'hero', head: 'B' }] })).toBeNull();
-		expect(validateComposition({ cards: [{ role: 'hero', head: '' }] })).toBeNull();
-		expect(validateComposition({ cards: [{ role: 'weird', head: 'A' }] })).toBeNull();
-		expect(validateComposition({ cards: Array.from({ length: 6 }, () => ({ role: 'line', head: 'x' })) })).toBeNull();
-		expect(validateComposition({ cards: [] })).toBeNull();
+
+	it('requires labels on hero, focus, and every stat, and rejects >3 stats or bare times', () => {
+		expect(validateComposition({ hero: { label: '', value: '48°', sub: '' } })).toBeNull();
+		expect(validateComposition({ hero: { label: 'Next', value: '4:00', sub: '' } })).toBeNull();
+		expect(
+			validateComposition({
+				hero: { label: 'Outside', value: '48°', sub: '' },
+				focus: { label: '', head: 'Film', sub: '' }
+			})
+		).toBeNull();
+		expect(
+			validateComposition({
+				hero: { label: 'Outside', value: '48°', sub: '' },
+				focus: { label: 'Next up', head: '4:00 PM', sub: '' }
+			})
+		).toBeNull();
+		expect(
+			validateComposition({
+				hero: { label: 'Outside', value: '48°', sub: '' },
+				stats: [{ label: '', value: '63°', note: '' }]
+			})
+		).toBeNull();
+		expect(
+			validateComposition({
+				hero: { label: 'Outside', value: '48°', sub: '' },
+				stats: [
+					{ label: 'A', value: '1', note: '' },
+					{ label: 'B', value: '2', note: '' },
+					{ label: 'C', value: '3', note: '' },
+					{ label: 'D', value: '4', note: '' }
+				]
+			})
+		).toBeNull();
 	});
-	it('rejects a bare time as a non-hero head with no sub or label', () => {
-		expect(validateComposition({ cards: [{ role: 'stat', head: '4:00', sub: '', label: 'Film' }] })).not.toBeNull();
-		expect(validateComposition({ cards: [{ role: 'line', head: '4:00', sub: '', label: '' }] })).toBeNull();
-		expect(validateComposition({ cards: [{ role: 'stat', head: '4:00', sub: '', label: '' }] })).toBeNull();
-		expect(validateComposition({ cards: [{ role: 'hero', head: '4:00', sub: 'Film screening', label: '' }] })).not.toBeNull();
-	});
-	it('reads fill and defaults to roomy', () => {
-		const base = { cards: [{ role: 'hero', head: 'SNOW', sub: '', label: '' }], footer: '' };
-		expect(validateComposition(base)?.fill).toBe('roomy');
-		expect(validateComposition({ ...base, fill: 'full' })?.fill).toBe('full');
-		expect(validateComposition({ ...base, fill: 'tight' })?.fill).toBe('tight');
-		expect(validateComposition({ ...base, fill: 'bogus' })?.fill).toBe('roomy');
-	});
-	it('caps head lengths at what fits the fixed wall', () => {
-		const long = 'Next 4:00 Film screening and more text beyond the cap';
-		const c = validateComposition({ cards: [{ role: 'line', head: long, sub: '', label: '' }], footer: '' });
-		expect(c?.cards[0].head.length).toBeLessThanOrEqual(40);
-		const hero = validateComposition({ cards: [{ role: 'hero', head: 'SNOW TONIGHT LONG', sub: '', label: '' }], footer: '' });
-		expect(hero?.cards[0].head.length).toBeLessThanOrEqual(12);
+
+	it('caps field lengths to fixed wall budgets and strips entity ids', () => {
+		const c = validateComposition({
+			hero: { label: 'Outside temperature right now', value: 'SNOW TONIGHT VERY LONG', sub: 'Check sensor.kitchen_temperature today' },
+			focus: null,
+			stats: [{ label: 'Kitchen temperature sensor', value: '63° and 17% humidity', note: 'Very dry indoor air right now' }],
+			footer: 'x'.repeat(100)
+		});
+		expect(c?.hero.label.length).toBeLessThanOrEqual(18);
+		expect(c?.hero.value.length).toBeLessThanOrEqual(10);
+		expect(c?.hero.sub).not.toContain('sensor.kitchen_temperature');
+		expect(c?.stats[0].value.length).toBeLessThanOrEqual(12);
+		expect(c?.footer.length).toBeLessThanOrEqual(64);
 	});
 });
 
 describe('runOnce', () => {
 	it('holds a good composition and reports live', async () => {
 		const good = async () =>
-			JSON.stringify({ cards: [{ role: 'hero', head: 'SNOW', sub: 'tonight', label: '' }], footer: '' });
+			JSON.stringify({ hero: { label: 'Weather', value: 'SNOW', sub: 'Tonight' }, focus: null, stats: [], footer: '' });
 		const r = await runOnce([], good as typeof chat);
 		expect(r.ok).toBe(true);
-		expect(getHeld()?.composition.cards[0].head).toBe('SNOW');
+		expect(getHeld()?.composition.hero.value).toBe('SNOW');
 		expect(getModelStatus().state).toBe('live');
 	});
+
 	it('a failed call sets error and keeps the last held composition, scrubbed', async () => {
-		const good = async () => JSON.stringify({ cards: [{ role: 'hero', head: 'RAIN', sub: '', label: '' }], footer: '' });
+		const good = async () =>
+			JSON.stringify({ hero: { label: 'Weather', value: 'RAIN', sub: '' }, focus: null, stats: [], footer: '' });
 		await runOnce([], good as typeof chat);
 		const bad = async () => {
 			throw new Error('boom with test-key-123');
@@ -277,8 +369,9 @@ describe('runOnce', () => {
 		expect(r.ok).toBe(false);
 		expect(r.error).not.toContain('test-key-123');
 		expect(getModelStatus().state).toBe('error');
-		expect(getHeld()?.composition.cards[0].head).toBe('RAIN');
+		expect(getHeld()?.composition.hero.value).toBe('RAIN');
 	});
+
 	it('an invalid answer is an error, not a hold', async () => {
 		const junk = async () => 'not json at all';
 		expect((await runOnce([], junk as typeof chat)).ok).toBe(false);

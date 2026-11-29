@@ -114,7 +114,7 @@ async function vm(appPort) {
 		await sleep(250);
 	}
 	check('model live after first run', body.llm?.status === 'live', JSON.stringify(body.llm?.status));
-	check('hero held', body.llm?.composition?.cards?.[0]?.head === 'SNOW', JSON.stringify(body.llm?.composition?.cards?.[0]));
+	check('hero held', body.llm?.composition?.hero?.value === 'SNOW', JSON.stringify(body.llm?.composition?.hero));
 	check('footer held', body.llm?.composition?.footer === 'Scraper by the door');
 	check('page html carries the composition', await fetch(`http://127.0.0.1:${appPort}/`).then((r) => r.text()).then((t) => t.includes('SNOW')));
 	// the model request must not contain the HA token

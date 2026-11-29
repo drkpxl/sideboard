@@ -1,28 +1,25 @@
 /**
  * New in v3: the digest and the model loop that drive the LLM-first board.
  *
- * Every `llm.intervalMin` minutes the board builds a digest of the configured
- * entities (plus calendars, forecasts and news feed titles), asks the model to
- * compose the calm screen, validates the answer in code, and holds it until
- * the next good answer. Safety is never the model's call: the Emergency and
- * Act now tiers are computed in code (tiers/index.ts) and preempt whatever the
- * model composed.
+ * Every `llm.intervalMin` minutes the board builds a clean, pre-filtered digest
+ * of the configured entities (plus calendars, forecasts, news headlines, and
+ * live-only markets), asks the model to compose the calm screen, validates the
+ * answer against strict slot budgets in code, and holds it until the next good
+ * answer. Safety is never the model's call: Emergency and Act now tiers are
+ * computed in code (tiers/index.ts) and preempt whatever the model composed.
  */
 
 import { createHash } from 'node:crypto';
 import { now, nowMs } from '#lib/server/clock.ts';
 import { getConfig } from '#lib/server/config.ts';
 import { timedEvents } from '#lib/server/derive.ts';
-import { ha } from '#lib/server/ha.ts';
 import { getHour12, getLocale, getLang } from '#lib/server/i18n.ts';
 import {
-	S,
 	ent,
 	getCalToday,
 	getCalTomorrow,
 	getDaily,
 	getHaLink,
-	getHaMeta,
 	getNwsAlerts,
 	getStates,
 	getTz,
@@ -30,7 +27,7 @@ import {
 	type CalEvent
 } from '#lib/server/state.ts';
 import { localISODate, fmtClock } from '#lib/server/time.ts';
-import type { HaState, HaStates, LlmConfig } from '#lib/types.ts';
+import type { HaState, HaStates, LlmComposition, LlmFocus, LlmHero, LlmStat } from '#lib/types.ts';
 
 // --------------------------------------------------------------------------- types
 
@@ -64,32 +61,47 @@ export interface NextEvent {
 	iso: string;
 }
 
-	/** One forecast day. */
-	export interface DigestForecast {
-		date: string;
-		condition: string;
-		high: number | null;
-		low: number | null;
-		rain_pct: number | null;
-	}
+/** One forecast day. */
+export interface DigestForecast {
+	date: string;
+	condition: string;
+	high: number | null;
+	low: number | null;
+	rain_pct: number | null;
+}
 
-/** Sun window flag: true within 15 minutes after sunrise or before sunset. */
+/** Sun times and daytime light-mode flag (sunrise+15 min through sunset-15 min). */
 export interface DigestSun {
 	sunrise: string | null;
 	sunset: string | null;
-	/** True when now is within 15 min after sunrise or 15 min before sunset. */
+	/** True when now is between 15 min after sunrise and 15 min before sunset. */
 	light_window: boolean;
+}
+
+/** A market or index snapshot with its change, included ONLY when trading today / open. */
+export interface DigestMarket {
+	name: string;
+	value: string;
+	change: string | null;
+	change_pct: string | null;
+	state: string;
 }
 
 /** The whole digest, as sent. */
 export interface Digest {
 	at: string;
 	zone: string;
+	day_of_week: string;
+	local_date: string;
+	local_time: string;
+	is_weekend: boolean;
+	is_workday: boolean;
 	locale: string;
 	language: string;
 	hour12: boolean;
 	ha_ok: boolean;
 	safety: string[];
+	doors_open: string[];
 	entities: DigestEntity[];
 	events_today: DigestEvent[];
 	events_tomorrow: DigestEvent[];
@@ -97,44 +109,18 @@ export interface Digest {
 	next_event: NextEvent | null;
 	forecast_daily: DigestForecast[];
 	headlines: string[];
-	/** Market and utility snapshots derived from entity attributes, not just raw states. */
+	/** True when US markets are currently open or reported a regular session today. */
+	markets_open: boolean;
+	/** Live/today market snapshots only. Empty on weekends, holidays, and before market open. */
 	markets: DigestMarket[];
 	sun: DigestSun;
 	context: string;
 }
 
-/** A market or index snapshot with its change, from a yahoofinance entity's attributes. */
-export interface DigestMarket {
-	name: string;
-	value: string;
-	change: string | null;
-	change_pct: string | null;
-}
-
-/** One card the model may place on the calm screen. */
-export interface Card {
-	/** hero, stat or line. hero is the giant word or number, at most one per board. */
-	role: 'hero' | 'stat' | 'line';
-	/** The big text: a word or number for hero, value for stat. */
-	head: string;
-	/** The small line under it, or beside it. Empty allowed for hero. */
-	sub: string;
-	/** Stat label, when role is stat. */
-	label: string;
-}
-
-/** The model's answer, after validation. */
-export interface Composition {
-	/** Cards in display order; at most one hero. */
-	cards: Card[];
-	/** One short line under the cards, may be empty. */
-	footer: string;
-	/**
-	 * How full the wall should be: "full" uses the whole height (huge hero, tall stats),
-	 * "roomy" leaves air around the hero, "tight" packs everything small. Default "roomy".
-	 */
-	fill: 'full' | 'roomy' | 'tight';
-}
+export type HeroBlock = LlmHero;
+export type FocusBlock = LlmFocus;
+export type StatItem = LlmStat;
+export type Composition = LlmComposition;
 
 /** What the board holds right now. */
 export interface HeldComposition {
@@ -157,6 +143,7 @@ export interface ModelStatus {
 // eslint-disable-next-line no-control-regex
 const CONTROL = /[\u0000-\u001f\u007f-\u009f\u2028\u2029]+/g;
 const URL_RE = /\b(?:https?:\/\/|www\.)\S+/gi;
+const ENTITY_ID_RE = /\b(?:sensor|binary_sensor|weather|cover|calendar|event|switch|light|climate)\.[a-z0-9_]+\b/gi;
 
 /** The process secrets: HA token and the LLM key. Never in a text sent out or shown. */
 function secrets(): string[] {
@@ -180,10 +167,10 @@ export function scrub(msg: string, extra: readonly string[] = []): string {
 /** Anything that cannot sit in an HTTP header value. */
 export const BAD_KEY = /[\u0000-\u001f\u007f-\uffff]/;
 
-/** A display text made safe: one line, no URL, no control characters, no secrets, capped. */
+/** A display text made safe: one line, no URL, no entity ids, no control characters, no secrets, capped. */
 export function cleanText(raw: unknown, max = 80): string {
 	if (typeof raw !== 'string') return '';
-	let t = raw.replace(CONTROL, ' ').replace(URL_RE, ' ');
+	let t = raw.replace(CONTROL, ' ').replace(URL_RE, ' ').replace(ENTITY_ID_RE, ' ');
 	for (const s of secrets()) t = t.split(s).join('');
 	t = t.replace(/\s+/g, ' ').trim();
 	return Array.from(t).slice(0, max).join('').trim();
@@ -204,15 +191,103 @@ function numOf(v: unknown): number | null {
 	return null;
 }
 
+/** Round noisy sensor floats (48.00000076 -> "48", 1.4054 -> "1.4", 0.111 -> "0.11"). */
+function formatState(raw: string, unit: string): string {
+	const n = numOf(raw);
+	if (n === null) return raw;
+	if (unit === '°F' || unit === '°C' || unit === '%' || unit === 'min' || unit === 'W' || unit === 'dB' || unit === 'mi' || unit === '/100') {
+		return String(Math.round(n));
+	}
+	if (Math.abs(n) >= 100) return String(Math.round(n));
+	if (Math.abs(n) >= 10) return Number(n.toFixed(1)).toString();
+	return Number(n.toFixed(2)).toString();
+}
+
+function localWeekday(d: Date, tz: string): string {
+	try {
+		return new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'long' }).format(d);
+	} catch {
+		return new Intl.DateTimeFormat('en-US', { weekday: 'long' }).format(d);
+	}
+}
+
 function entRow(id: string, s: HaState): DigestEntity {
 	const a = (s.attributes ?? {}) as Record<string, unknown>;
+	const unit = typeof a.unit_of_measurement === 'string' ? a.unit_of_measurement : '';
+	let state = formatState(String(s.state), unit);
+	// Weather entities carry their current temperature in attributes, not state.
+	if (id.startsWith('weather.')) {
+		const temp = numOf(a.temperature);
+		const hum = numOf(a.humidity);
+		const parts = [state];
+		if (temp !== null) parts.push(`${Math.round(temp)}°`);
+		if (hum !== null) parts.push(`${Math.round(hum)}% humidity`);
+		state = parts.join(', ');
+	}
 	return {
 		id,
 		name: String(a.friendly_name ?? id),
-		state: String(s.state),
-		unit: typeof a.unit_of_measurement === 'string' ? a.unit_of_measurement : '',
+		state,
+		unit,
 		changed: String(s.last_changed ?? s.last_updated ?? '')
 	};
+}
+
+/**
+ * Deterministic filter for `digest.entities`: keep only live, relevant,
+ * non-redundant signals so the model does not waste wall space on closed
+ * doors, idle laundry, Sunday work commutes, water-pipe temperatures, or
+ * raw calendar/event/market entities that have dedicated digest fields.
+ */
+function keepEntity(id: string, s: HaState, isWorkday: boolean): boolean {
+	const st = String(s.state ?? '').toLowerCase();
+	if (st === 'unknown' || st === 'unavailable' || st === '') return false;
+
+	// Dedicated top-level digest sections own these.
+	if (id.startsWith('calendar.') || id.startsWith('event.')) return false;
+	if (id.includes('yahoofinance')) return false;
+	if (id === 'sensor.sun_next_rising' || id === 'sensor.sun_next_setting') return false;
+	if (id === 'binary_sensor.workday_sensor') return false;
+
+	// Doors & garage are summarized in `doors_open` when open; closed is noise.
+	if (id.endsWith('_contact') || id.startsWith('cover.')) return false;
+
+	// Safety / problem / motion binary sensors are noise when off (safety tiers handle active alarms).
+	if (id.startsWith('binary_sensor.') && st === 'off') return false;
+
+	// Idle laundry appliances are noise; include only when active/running/done.
+	if ((id.includes('dryer') || id.includes('washer')) && (st === 'power_off' || st === 'off' || st === 'standby')) {
+		return false;
+	}
+
+	// Office commute sensor only matters on workdays.
+	if (!isWorkday && id === 'sensor.waze_zeppelin_station') return false;
+
+	// Water pipe temperature is easily mistaken for an indoor room temp.
+	if (id.includes('water_meter') && id.includes('temperature')) return false;
+
+	// Guard against uint32 negative-wrap glitches on smart electric meters (e.g. 42,934,366 W).
+	if (id.includes('electric_meter_power')) {
+		const n = numOf(s.state);
+		if (n !== null && (n < -50_000 || n > 100_000)) return false;
+	}
+
+	return true;
+}
+
+function openDoorsList(states: HaStates, ids: readonly string[]): string[] {
+	const out: string[] = [];
+	for (const id of ids) {
+		const e = states[id];
+		if (!e) continue;
+		const st = String(e.state ?? '').toLowerCase();
+		if (id.startsWith('cover.') && (st === 'open' || st === 'opening')) {
+			out.push(String((e.attributes as Record<string, unknown> | undefined)?.friendly_name ?? id));
+		} else if (id.endsWith('_contact') && st === 'on') {
+			out.push(String((e.attributes as Record<string, unknown> | undefined)?.friendly_name ?? id));
+		}
+	}
+	return out;
 }
 
 function eventRow(cal: string, e: CalEvent): DigestEvent {
@@ -247,7 +322,10 @@ function sunBlock(): DigestSun {
 	const t = nowMs();
 	const WINDOW = 15 * 60_000;
 	// next_rising is tomorrow's when the sun is already up: today's is then next_rising minus a day.
-	const riseToday = rise !== null && set !== null && rise.getTime() > set.getTime() ? new Date(rise.getTime() - 86_400_000) : rise;
+	const riseToday =
+		rise !== null && set !== null && rise.getTime() > set.getTime()
+			? new Date(rise.getTime() - 86_400_000)
+			: rise;
 	const light_window =
 		riseToday !== null &&
 		set !== null &&
@@ -260,14 +338,37 @@ function sunBlock(): DigestSun {
 	};
 }
 
-/** Market snapshots from yahoofinance entity attributes. */
-function marketList(states: HaStates, ids: readonly string[]): DigestMarket[] {
+/**
+ * Market snapshots from yahoofinance attributes.
+ * Deterministically excluded on weekends, holidays, and whenever the last
+ * regular market tick is not from today (unless currently open/pre/post).
+ */
+function marketList(
+	states: HaStates,
+	ids: readonly string[],
+	isWeekend: boolean,
+	todayDate: string,
+	tz: string
+): { open: boolean; markets: DigestMarket[] } {
+	if (isWeekend) return { open: false, markets: [] };
 	const out: DigestMarket[] = [];
+	let anyOpen = false;
 	for (const id of ids) {
 		if (!id.includes('yahoofinance')) continue;
 		const e = states[id];
-		if (!e || e.state === 'unavailable') continue;
+		if (!e || e.state === 'unavailable' || e.state === 'unknown') continue;
 		const a = (e.attributes ?? {}) as Record<string, unknown>;
+		const mState = typeof a.marketState === 'string' ? a.marketState.toUpperCase() : '';
+		const mTimeRaw = typeof a.regularMarketTime === 'string' ? a.regularMarketTime : '';
+		const mTime = mTimeRaw ? new Date(mTimeRaw) : null;
+		const tickDate = mTime && Number.isFinite(mTime.getTime()) ? localISODate(mTime) : null;
+
+		const liveSession = mState === 'REGULAR' || mState === 'PRE' || mState === 'POST';
+		const tradedToday = tickDate === todayDate;
+		// When market metadata is present, require either a live session or a trade from today.
+		if ((mState !== '' || tickDate !== null) && !liveSession && !tradedToday) continue;
+
+		if (mState === 'REGULAR') anyOpen = true;
 		const name = String(a.friendly_name ?? id).replace(/^YahooFinance\s*/i, '');
 		const chg = numOf(a.regularMarketChange);
 		const chgPct = numOf(a.regularMarketChangePercent);
@@ -275,10 +376,11 @@ function marketList(states: HaStates, ids: readonly string[]): DigestMarket[] {
 			name,
 			value: String(e.state),
 			change: chg === null ? null : `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}`,
-			change_pct: chgPct === null ? null : `${chgPct >= 0 ? '+' : ''}${chgPct.toFixed(2)}%`
+			change_pct: chgPct === null ? null : `${chgPct >= 0 ? '+' : ''}${chgPct.toFixed(2)}%`,
+			state: mState || 'OPEN'
 		});
 	}
-	return out;
+	return { open: anyOpen || out.length > 0, markets: out };
 }
 
 function forecastRow(f: Record<string, unknown>): DigestForecast {
@@ -327,31 +429,46 @@ export function digestIds(): string[] {
 export function buildDigest(safetyLines: readonly string[]): Digest {
 	const states = getStates();
 	const ids = digestIds();
+	const current = now();
+	const tz = getTz();
+	const dayOfWeek = localWeekday(current, tz);
+	const localDate = localISODate(current);
+	const isWeekend = dayOfWeek === 'Saturday' || dayOfWeek === 'Sunday';
+	const workdayState = states['binary_sensor.workday_sensor']?.state;
+	const isWorkday = workdayState === 'on' ? true : workdayState === 'off' ? false : !isWeekend;
+
 	const entities = ids
-		.map((id) => (states[id] ? entRow(id, states[id]) : null))
+		.map((id) => (states[id] && keepEntity(id, states[id], isWorkday) ? entRow(id, states[id]) : null))
 		.filter((x): x is DigestEntity => x !== null);
 	const cal = getConfig().entities.familyCalendar ?? '';
 	const events_today = getCalToday().slice(0, MAX_EVENTS).map((e) => eventRow(cal, e));
 	const events_tomorrow = getCalTomorrow().slice(0, MAX_EVENTS).map((e) => eventRow(cal, e));
 	const forecast_daily = getDaily().slice(0, MAX_FORECAST).map((f) => forecastRow(f as Record<string, unknown>));
 	const newsIds = ids.filter((id) => id.startsWith('event.'));
-	const m = getHaMeta();
+	const mkt = marketList(states, ids, isWeekend, localDate, tz);
 	const L = getLang();
 	return {
-		at: now().toISOString(),
-		zone: getTz(),
+		at: current.toISOString(),
+		zone: tz,
+		day_of_week: dayOfWeek,
+		local_date: localDate,
+		local_time: fmtClock(current),
+		is_weekend: isWeekend,
+		is_workday: isWorkday,
 		locale: getLocale(),
 		language: L.locale,
 		hour12: getHour12(),
 		ha_ok: !getHaLink().offline,
 		safety: [...safetyLines],
+		doors_open: openDoorsList(states, ids),
 		entities,
 		events_today,
 		events_tomorrow,
 		next_event: nextEventToday(),
 		forecast_daily,
 		headlines: headlineList(states, newsIds),
-		markets: marketList(states, ids),
+		markets_open: mkt.open,
+		markets: mkt.markets,
 		sun: sunBlock(),
 		context: getConfig().llm?.context?.trim() ?? ''
 	};
@@ -359,26 +476,45 @@ export function buildDigest(safetyLines: readonly string[]): Digest {
 
 // --------------------------------------------------------------------------- prompt
 
-export const SYSTEM_PROMPT = `You compose a wall board in a kitchen, read from across the room. When digest.sun.light_window is true the screen is light mode: the client paints a paper-white background with very dark text, so your words must suit that. Otherwise it is dark mode.
+export const SYSTEM_PROMPT = `You compose a fixed widescreen kitchen wall board read from 15 feet away.
+Light/dark theme is automatic (digest.sun.light_window = daytime paper white, else dark). Never describe colors.
 
-You get one JSON digest: the time, the zone, the safety lines already handled in code (never repeat them), the household's entities with friendly names and live values, today's and tomorrow's calendar events (each with at and upcoming), next_event (the next timed event today, already computed; use it as "Next at 10:30: Stacey's yoga", never as "now"), the daily forecast, the latest headlines, and market snapshots with their changes.
+You receive one JSON digest with local day_of_week, local_time, is_weekend, is_workday, doors_open, pre-filtered live entities, today/tomorrow calendar events, next_event (already computed in code), daily forecast, headlines, sun times, and markets (ONLY populated when US markets are open or traded today).
 
-Answer with JSON only. No other text, no code fence. Exactly this shape:
-{"cards": [{"role": "hero", "head": "...", "sub": "...", "label": ""}, ...], "footer": "...", "fill": "roomy"}
+Return JSON ONLY (no prose, no code fences) with this exact shape:
+{
+  "hero":  { "label": "Outside", "value": "48°", "sub": "Sunny, high 48° today" },
+  "focus": { "label": "Next up", "head": "4:00 PM Film screening", "sub": "Johnathan's screening" },
+  "stats": [
+    { "label": "Kitchen", "value": "63°", "note": "17% dry air" },
+    { "label": "Copper Mtn", "value": "67 min", "note": "Drive time" },
+    { "label": "Tomorrow", "value": "57° / 30°", "note": "Partly cloudy" }
+  ],
+  "footer": "Sunset 4:42 PM · Air quality 31 good"
+}
 
-- "fill" chooses how much of the wall to use: "full" when the hero should dominate the whole height, "roomy" to leave air around it, "tight" when there is a lot to show and it should pack smaller. The client sizes type from it. Pick "full" for one big thing, "roomy" for a hero plus a few stats, "tight" only when nothing else fits.
+Layout & character limits (hard-enforced by the validator for a fixed 1280x657 tablet):
+- hero (required):
+  - label (required, max 18 chars): ALWAYS name what the value is (e.g. "Outside", "Next up", "Weather"). Never leave a number unexplained.
+  - value (required, max 10 chars): one big number or word, e.g. "48°", "SNOW", "4:00 PM". Use ° for temperatures, not F.
+  - sub (max 44 chars): short plain context under the value.
+- focus (optional, null for solo-hero mode):
+  - Use focus whenever there is a second important thing (next_event, an open door, a running appliance, or a big headline) so the right half of the wall is well balanced.
+  - label (required, max 18 chars): e.g. "Next up", "Headlines", "House", "Tomorrow".
+  - head (required, max 34 chars): clear complete phrase, e.g. "4:00 PM Film screening". Never a bare time alone.
+  - sub (max 56 chars): helpful detail or leave empty.
+- stats (0 to 3 items max, one clean bottom row):
+  - label (required, max 18 chars): MUST clearly name the place or subject ("Kitchen", "Cozy Cottage", "Copper Mtn", "Tomorrow", "Air quality", "Nasdaq"). A human across the room must know immediately what the number measures.
+  - value (required, max 12 chars): ONE clean value only (never mash two metrics like "62F, 17%" into value; put the second detail in note).
+  - note (max 24 chars): short plain context under the value, or empty.
+- footer (max 64 chars, or ""): one quiet line (sunset, tomorrow preview, or one short headline).
 
-Rules:
-- At most one card has role "hero". Its head is one word or one number, at most 12 characters, as large as possible: a temperature like 34F, a word like SNOW, a time like 10:30. Never a sentence. An event's time can be a hero.
-- Other cards are role "stat" (head is a short value at most 20 characters, label is one or two words) or role "line" (head is a short phrase at most 40 characters, like "Next 4:00 Film screening"). The validator cuts heads at those lengths, so keep them short: never a full sentence in a stat or line head.
-- 1 to 5 cards total. Prefer 1 hero plus 2 to 4 stats. Fewer is better. The display is a fixed 1280 by 657 CSS pixels on the tablet: anything longer than the caps overflows the wall.
-- Everything on screen is large: the smallest text is the size of a big temperature. Use the space. Do not produce tiny labels.
-- footer is at most 60 characters, one line, plain words. Empty string when nothing is worth saying.
-- No links, no emoji, no dashes, no entity ids, no URLs. Use a comma or a colon.
-- Write in the language named by digest.language when it is not empty.
-- Pick what matters right now from the digest: the next event, the weather, the house, and one headline or one market move when they are notable. Ignore what does not. Do not list everything.
-- Never call an upcoming event "now". Past events are not upcoming; digest events carry upcoming flags.
-- Never mention the safety lines: they already own the screen when active.`;
+Judgment rules:
+- Use digest.next_event for the next upcoming event. Never call an upcoming event "now". Never treat past events (upcoming: false) as upcoming.
+- If digest.markets is empty (weekends, holidays, market closed), do NOT mention stocks or markets.
+- Always distinguish temperatures by location ("Outside" vs "Kitchen" vs "Cozy Cottage" vs "Tomorrow"). Never show a bare temperature without naming where it is.
+- Never mention digest.safety items: safety tiers preempt the board automatically.
+- No URLs, no emoji, no entity ids, no em dashes. Write in digest.language when set.`;
 
 export interface ChatMessage {
 	role: 'system' | 'user';
@@ -452,8 +588,6 @@ export async function chat(
 
 // --------------------------------------------------------------------------- validation
 
-const ROLES = new Set(['hero', 'stat', 'line']);
-
 /** Pull the first JSON object out of the answer, or null. */
 export function extractJson(content: string): unknown | null {
 	const start = content.indexOf('{');
@@ -466,43 +600,58 @@ export function extractJson(content: string): unknown | null {
 	}
 }
 
-const HEAD_MAX: Record<string, number> = { hero: 12, stat: 20, line: 40 };
-
-/**
- * Validate the model's answer into a Composition. Rejects anything unsafe or
- * misshapen: more than one hero, empty heads, overlong text, unknown roles,
- * extra keys ignored. Returns null when invalid.
- */
-/** A bare time is meaningless on a wall: a stat or line head that is only a clock needs its sub or label. */
+/** A bare time like "4:00" means nothing without context. */
 const BARE_TIME = /^(?:\d{1,2}:\d{2}\s*(?:[ap]m)?|\d{1,2}\s*[ap]m)$/i;
 
+/**
+ * Validate the model's answer into a fixed-slot Composition.
+ * Every hero, focus, and stat MUST carry an unambiguous label and fit the
+ * fixed 1920x1200 grid caps. Returns null when invalid.
+ */
 export function validateComposition(raw: unknown): Composition | null {
 	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
 	const r = raw as Record<string, unknown>;
-	if (!Array.isArray(r.cards)) return null;
-	const cards: Card[] = [];
-	let heroes = 0;
-	for (const c of r.cards) {
-		if (!c || typeof c !== 'object') return null;
-		const role = (c as Record<string, unknown>).role;
-		if (typeof role !== 'string' || !ROLES.has(role)) return null;
-		if (role === 'hero') heroes += 1;
-		const head = cleanText((c as Record<string, unknown>).head, HEAD_MAX[role]);
-		const sub = cleanText((c as Record<string, unknown>).sub, 60);
-		const label = cleanText((c as Record<string, unknown>).label, 24);
-		if (head === '') return null;
-		if (role === 'stat' && label === '') return null;
-		// "4:00" alone means nothing: a time head must carry what it is for.
-		if (role !== 'hero' && BARE_TIME.test(head) && sub === '' && label === '') return null;
-		cards.push({ role: role as Card['role'], head, sub, label });
+
+	// hero (required)
+	if (!r.hero || typeof r.hero !== 'object' || Array.isArray(r.hero)) return null;
+	const hRaw = r.hero as Record<string, unknown>;
+	const heroLabel = cleanText(hRaw.label, 18);
+	const heroValue = cleanText(hRaw.value, 10);
+	const heroSub = cleanText(hRaw.sub, 44);
+	if (heroLabel === '' || heroValue === '') return null;
+	if (BARE_TIME.test(heroValue) && heroSub === '') return null;
+	const hero: HeroBlock = { label: heroLabel, value: heroValue, sub: heroSub };
+
+	// focus (optional)
+	let focus: FocusBlock | null = null;
+	if (r.focus !== undefined && r.focus !== null) {
+		if (typeof r.focus !== 'object' || Array.isArray(r.focus)) return null;
+		const fRaw = r.focus as Record<string, unknown>;
+		const fLabel = cleanText(fRaw.label, 18);
+		const fHead = cleanText(fRaw.head, 34);
+		const fSub = cleanText(fRaw.sub, 56);
+		if (fLabel === '' || fHead === '') return null;
+		if (BARE_TIME.test(fHead) && fSub === '') return null;
+		focus = { label: fLabel, head: fHead, sub: fSub };
 	}
-	if (heroes > 1) return null;
-	if (cards.length < 1 || cards.length > 5) return null;
-	const footer = cleanText(r.footer, 60);
-	const fillRaw = (r as Record<string, unknown>).fill;
-	const fill: Composition['fill'] =
-		fillRaw === 'full' || fillRaw === 'tight' ? fillRaw : 'roomy';
-	return { cards, footer, fill };
+
+	// stats (0 to 3 items; every stat MUST have a label and a value)
+	const stats: StatItem[] = [];
+	if (r.stats !== undefined && r.stats !== null) {
+		if (!Array.isArray(r.stats) || r.stats.length > 3) return null;
+		for (const item of r.stats) {
+			if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+			const sRaw = item as Record<string, unknown>;
+			const label = cleanText(sRaw.label, 18);
+			const value = cleanText(sRaw.value, 12);
+			const note = cleanText(sRaw.note, 24);
+			if (label === '' || value === '') return null;
+			stats.push({ label, value, note });
+		}
+	}
+
+	const footer = cleanText(r.footer, 64);
+	return { hero, focus, stats, footer };
 }
 
 // --------------------------------------------------------------------------- the loop

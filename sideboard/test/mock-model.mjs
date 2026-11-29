@@ -1,11 +1,5 @@
 #!/usr/bin/env node
-// Mock Ollama chat endpoint for the v3 e2e. Answers a composition with one
-// hero and stats, echoes nothing from the request. Logs each request body to
-// stderr when MOCK_MODEL_LOG=1 so a test can assert what left the process.
-//
-//   node sideboard/test/mock-model.mjs --port 0     (prints "ready <port>")
-//   ... --answer '{"cards": [...]}'                (default answer)
-//   ... --status 500                               (answer with that status)
+// Mock Ollama chat endpoint for the v3 e2e and QA harness.
 import http from 'node:http';
 
 const args = process.argv.slice(2);
@@ -14,16 +8,19 @@ const opt = (name, fallback = null) => {
 	return i < 0 ? fallback : args[i + 1] ?? fallback;
 };
 const port = Number(opt('port', '0'));
-const answer = opt('answer', JSON.stringify({
-	cards: [
-		{ role: 'hero', head: 'SNOW', sub: 'Tonight, highways slow at dawn', label: '' },
-		{ role: 'stat', head: '34F', sub: '', label: 'Outside' },
-		{ role: 'stat', head: '69F', sub: '', label: 'Kitchen' },
-		{ role: 'stat', head: '10:30', sub: '', label: 'Yoga' },
-		{ role: 'line', head: 'Dryer done at 12:05', sub: '', label: '' }
-	],
-	footer: 'Scraper by the door'
-}));
+const answer = opt(
+	'answer',
+	JSON.stringify({
+		hero: { label: 'Weather', value: 'SNOW', sub: 'Tonight, highways slow at dawn' },
+		focus: { label: 'Next up', head: '10:30 AM Stacey yoga', sub: 'Leave by 10:15 AM' },
+		stats: [
+			{ label: 'Outside', value: '34°', note: 'Light snow' },
+			{ label: 'Kitchen', value: '69°', note: '38% humidity' },
+			{ label: 'Dryer', value: '12:05 PM', note: 'Cycle done' }
+		],
+		footer: 'Scraper by the door'
+	})
+);
 const status = Number(opt('status', '200'));
 const LOG = process.env.MOCK_MODEL_LOG === '1';
 
