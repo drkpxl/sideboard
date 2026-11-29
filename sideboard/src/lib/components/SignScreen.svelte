@@ -28,7 +28,7 @@
 	);
 </script>
 
-<div class="sign" data-screen="sign">
+<div class="sign" class:light={llm.lightWindow} data-screen="sign">
 	<header class="top">
 		<div class="clock">{stamp}</div>
 		<div class="stamp">{composedAt ? `composed ${composedAt}` : ''}</div>
@@ -88,9 +88,32 @@
 		box-sizing: border-box;
 		z-index: 2;
 	}
-	/* v3: the Sign owns the whole viewport, so the app background is dark too. */
+	/* Light mode: 15 minutes after sunrise and 15 before sunset. Paper white, near-black text. */
+	.sign.light {
+		background: #faf7f0;
+		color: #1d1a16;
+	}
+	.sign.light .clock,
+	.sign.light .stamp,
+	.sign.light .sub,
+	.sign.light .stat .l,
+	.sign.light .foot {
+		color: #6f675c;
+	}
+	.sign.light .hero-word.dim {
+		color: #b3ab9c;
+	}
+	.sign.light .row {
+		border-top-color: #1d1a16;
+	}
+	.sign.light .err {
+		color: #9a3b1e;
+	}
 	:global(html:has(.sign)), :global(body:has(.sign)) {
 		background: #101014;
+	}
+	:global(html:has(.sign.light)), :global(body:has(.sign.light)) {
+		background: #faf7f0;
 	}
 	.top {
 		display: flex;

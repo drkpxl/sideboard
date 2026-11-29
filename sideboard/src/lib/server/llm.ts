@@ -12,6 +12,7 @@
 import { createHash } from 'node:crypto';
 import { now, nowMs } from '#lib/server/clock.ts';
 import { getConfig } from '#lib/server/config.ts';
+import { timedEvents } from '#lib/server/derive.ts';
 import { ha } from '#lib/server/ha.ts';
 import { getHour12, getLocale, getLang } from '#lib/server/i18n.ts';
 import {
@@ -28,7 +29,7 @@ import {
 	trackedIds,
 	type CalEvent
 } from '#lib/server/state.ts';
-import { localISODate } from '#lib/server/time.ts';
+import { localISODate, fmtClock } from '#lib/server/time.ts';
 import type { HaState, HaStates, LlmConfig } from '#lib/types.ts';
 
 // --------------------------------------------------------------------------- types
@@ -47,17 +48,37 @@ export interface DigestEntity {
 export interface DigestEvent {
 	calendar: string;
 	summary: string;
+	/** ISO start, or the all-day date. */
 	start: string;
 	allDay: boolean;
+	/** "10:30 AM" in the HA zone, or the date for all-day. Null when unparseable. */
+	at: string | null;
+	/** True when this event starts after now. */
+	upcoming: boolean;
 }
 
-/** One forecast day. */
-export interface DigestForecast {
-	date: string;
-	condition: string;
-	high: number | null;
-	low: number | null;
-	rain_pct: number | null;
+/** The next timed event today, computed in code so the model cannot mislabel it. */
+export interface NextEvent {
+	summary: string;
+	at: string | null;
+	iso: string;
+}
+
+	/** One forecast day. */
+	export interface DigestForecast {
+		date: string;
+		condition: string;
+		high: number | null;
+		low: number | null;
+		rain_pct: number | null;
+	}
+
+/** Sun window flag: true within 15 minutes after sunrise or before sunset. */
+export interface DigestSun {
+	sunrise: string | null;
+	sunset: string | null;
+	/** True when now is within 15 min after sunrise or 15 min before sunset. */
+	light_window: boolean;
 }
 
 /** The whole digest, as sent. */
@@ -72,9 +93,22 @@ export interface Digest {
 	entities: DigestEntity[];
 	events_today: DigestEvent[];
 	events_tomorrow: DigestEvent[];
+	/** The next timed event today, computed in code. Null when none remain. */
+	next_event: NextEvent | null;
 	forecast_daily: DigestForecast[];
 	headlines: string[];
+	/** Market and utility snapshots derived from entity attributes, not just raw states. */
+	markets: DigestMarket[];
+	sun: DigestSun;
 	context: string;
+}
+
+/** A market or index snapshot with its change, from a yahoofinance entity's attributes. */
+export interface DigestMarket {
+	name: string;
+	value: string;
+	change: string | null;
+	change_pct: string | null;
 }
 
 /** One card the model may place on the calm screen. */
@@ -177,7 +211,65 @@ function entRow(id: string, s: HaState): DigestEntity {
 }
 
 function eventRow(cal: string, e: CalEvent): DigestEvent {
-	return { calendar: cal, summary: e.summary, start: e.startISO, allDay: e.allDay };
+	const t = nowMs();
+	return {
+		calendar: cal,
+		summary: e.summary,
+		start: e.startISO,
+		allDay: e.allDay,
+		at: e.allDay ? e.startISO.slice(0, 10) : fmtClock(e.start),
+		upcoming: e.start.getTime() > t
+	};
+}
+
+/** The next timed event today, or null. Computed here, never by the model. */
+function nextEventToday(): NextEvent | null {
+	const next = timedEvents(getCalToday()).find((e) => e.start.getTime() > nowMs());
+	if (!next) return null;
+	return { summary: next.summary, at: fmtClock(next.start), iso: next.startISO };
+}
+
+/** Sun times and the 15-minute light window, from the sun entity. */
+function sunBlock(): DigestSun {
+	const sun = ent(getConfig().entities.sun);
+	const a = (sun?.attributes ?? {}) as Record<string, unknown>;
+	const parse = (v: unknown): Date | null => {
+		const d = new Date(v as string);
+		return Number.isFinite(d.getTime()) ? d : null;
+	};
+	const rise = parse(a.next_rising);
+	const set = parse(a.next_setting);
+	const t = nowMs();
+	const WINDOW = 15 * 60_000;
+	const light_window =
+		(rise !== null && t >= rise.getTime() && t <= rise.getTime() + WINDOW) ||
+		(set !== null && t >= set.getTime() - WINDOW && t <= set.getTime());
+	return {
+		sunrise: rise ? fmtClock(rise) : null,
+		sunset: set ? fmtClock(set) : null,
+		light_window
+	};
+}
+
+/** Market snapshots from yahoofinance entity attributes. */
+function marketList(states: HaStates, ids: readonly string[]): DigestMarket[] {
+	const out: DigestMarket[] = [];
+	for (const id of ids) {
+		if (!id.includes('yahoofinance')) continue;
+		const e = states[id];
+		if (!e || e.state === 'unavailable') continue;
+		const a = (e.attributes ?? {}) as Record<string, unknown>;
+		const name = String(a.friendly_name ?? id).replace(/^YahooFinance\s*/i, '');
+		const chg = numOf(a.regularMarketChange);
+		const chgPct = numOf(a.regularMarketChangePercent);
+		out.push({
+			name,
+			value: String(e.state),
+			change: chg === null ? null : `${chg >= 0 ? '+' : ''}${chg.toFixed(2)}`,
+			change_pct: chgPct === null ? null : `${chgPct >= 0 ? '+' : ''}${chgPct.toFixed(2)}%`
+		});
+	}
+	return out;
 }
 
 function forecastRow(f: Record<string, unknown>): DigestForecast {
@@ -230,7 +322,6 @@ export function buildDigest(safetyLines: readonly string[]): Digest {
 		.map((id) => (states[id] ? entRow(id, states[id]) : null))
 		.filter((x): x is DigestEntity => x !== null);
 	const cal = getConfig().entities.familyCalendar ?? '';
-	const bins = getConfig().entities.binsSource ?? '';
 	const events_today = getCalToday().slice(0, MAX_EVENTS).map((e) => eventRow(cal, e));
 	const events_tomorrow = getCalTomorrow().slice(0, MAX_EVENTS).map((e) => eventRow(cal, e));
 	const forecast_daily = getDaily().slice(0, MAX_FORECAST).map((f) => forecastRow(f as Record<string, unknown>));
@@ -248,29 +339,33 @@ export function buildDigest(safetyLines: readonly string[]): Digest {
 		entities,
 		events_today,
 		events_tomorrow,
+		next_event: nextEventToday(),
 		forecast_daily,
 		headlines: headlineList(states, newsIds),
+		markets: marketList(states, ids),
+		sun: sunBlock(),
 		context: getConfig().llm?.context?.trim() ?? ''
 	};
 }
 
 // --------------------------------------------------------------------------- prompt
 
-export const SYSTEM_PROMPT = `You compose a wall board in a kitchen, read from across the room, on a dark screen. The household glances at it while walking past.
+export const SYSTEM_PROMPT = `You compose a wall board in a kitchen, read from across the room. When digest.sun.light_window is true the screen is light mode: the client paints a paper-white background with very dark text, so your words must suit that. Otherwise it is dark mode.
 
-You get one JSON digest: the time, the zone, the safety lines already handled in code (never repeat them), the household's entities with friendly names and live values, today's and tomorrow's calendar events, the daily forecast, and the latest headlines.
+You get one JSON digest: the time, the zone, the safety lines already handled in code (never repeat them), the household's entities with friendly names and live values, today's and tomorrow's calendar events (each with at and upcoming), next_event (the next timed event today, already computed; use it as "Next at 10:30: Stacey's yoga", never as "now"), the daily forecast, the latest headlines, and market snapshots with their changes.
 
 Answer with JSON only. No other text, no code fence. Exactly this shape:
 {"cards": [{"role": "hero", "head": "...", "sub": "...", "label": ""}, ...], "footer": "..."}
 
 Rules:
-- At most one card has role "hero". Its head is one word or one number, as large as possible: a temperature like 34F, a word like SNOW, a time like 10:30. Never a sentence.
-- Other cards are role "stat" (head is a short value, label is a short word like Outside or Kitchen) or role "line" (head is a short phrase, sub empty).
+- At most one card has role "hero". Its head is one word or one number, as large as possible: a temperature like 34F, a word like SNOW, a time like 10:30. Never a sentence. An event's time can be a hero.
+- Other cards are role "stat" (head is a short value, label is a short word like Outside or Kitchen) or role "line" (head is a short phrase, sub empty). Use a line card for the next event: head "Next 10:30 Yoga" or a stat with head "10:30" and label the event name if the hero is something else.
 - 1 to 5 cards total. Prefer 1 hero plus 2 to 4 stats. Fewer is better.
 - footer is at most 60 characters, one line, plain words. Empty string when nothing is worth saying.
 - No links, no emoji, no dashes, no entity ids, no URLs. Use a comma or a colon.
 - Write in the language named by digest.language when it is not empty.
-- Pick what matters right now from the digest. Ignore what does not. Do not list everything.
+- Pick what matters right now from the digest: the next event, the weather, the house, and one headline or one market move when they are notable. Ignore what does not. Do not list everything.
+- Never call an upcoming event "now". Past events are not upcoming; digest events carry upcoming flags.
 - Never mention the safety lines: they already own the screen when active.`;
 
 export interface ChatMessage {

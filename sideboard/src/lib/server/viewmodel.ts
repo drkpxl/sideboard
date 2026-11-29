@@ -5,7 +5,7 @@
  */
 
 import { buildAmbient, emptyAmbient } from '#lib/server/ambient.ts';
-import { now } from '#lib/server/clock.ts';
+import { now, nowMs } from '#lib/server/clock.ts';
 import { getConfig } from '#lib/server/config.ts';
 import {
 	adviceSentence,
@@ -227,8 +227,26 @@ function llmView(): LlmView {
 		at: st.at,
 		error: st.error,
 		model: st.model,
-		composition: held ? held.composition : null
+		composition: held ? held.composition : null,
+		lightWindow: lightWindowNow()
 	};
+}
+
+/** The sun light window, recomputed per frame so it flips without a model run. */
+function lightWindowNow(): boolean {
+	const sun = ent(getConfig().entities.sun);
+	const a = (sun?.attributes ?? {}) as Record<string, unknown>;
+	const parse = (v: unknown): number | null => {
+		const d = new Date(v as string);
+		return Number.isFinite(d.getTime()) ? d.getTime() : null;
+	};
+	const rise = parse(a.next_rising);
+	const set = parse(a.next_setting);
+	const t = nowMs();
+	const W = 15 * 60_000;
+	return (
+		(rise !== null && t >= rise && t <= rise + W) || (set !== null && t >= set - W && t <= set)
+	);
 }
 
 // ---------------------------------------------------------------- the cache
@@ -330,6 +348,6 @@ function fallbackViewmodel(): Viewmodel {
 		tiers: { emergency: [], actNow: [] },
 		screen: 'night',
 		layout: emptyLayout(),
-		llm: { status: 'off', at: null, error: null, model: '', composition: null }
+		llm: { status: 'off', at: null, error: null, model: '', composition: null, lightWindow: false }
 	};
 }
