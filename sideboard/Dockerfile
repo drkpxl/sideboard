@@ -27,10 +27,7 @@ RUN pnpm install --frozen-lockfile
 COPY . .
 # svelte-kit sync writes .svelte-kit/generated, which vite build needs. The
 # prepare script does not run under `pnpm build`, so run sync first.
-# The diagnostic prints the client env's input; remove once the image builds.
-RUN node node_modules/@sveltejs/kit/svelte-kit.js sync \
- && node -e "import('vite').then(async ({createBuilder}) => { const b = await createBuilder({logLevel:'silent'}); for (const [n,e] of Object.entries(b.environments)) console.log('ENV', n, 'input keys:', Object.keys(e.config.build?.rolldownOptions?.input || {}).length); })" \
- && pnpm build
+RUN node node_modules/@sveltejs/kit/svelte-kit.js sync && pnpm build
 
 # -------------------------------------------------------------- runtime stage
 FROM ${BUILD_FROM} AS runtime
