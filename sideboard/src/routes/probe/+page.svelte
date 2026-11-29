@@ -243,9 +243,15 @@
 		overflow: hidden;
 		box-sizing: border-box;
 		padding: 14px 32px;
+		/* The tool page takes its colours from the Credenza ground, not from the board stylesheet. */
+		--ground: #2e1e14;
+		--card: #3a2619;
+		--ink: #f1e7d3;
+		--ink-mid: #cbbea5;
+		--radius: 4px;
 		background: var(--ground);
 		color: var(--ink);
-		font-family: 'Work Sans', sans-serif;
+		font-family: 'Archivo', sans-serif;
 		display: grid;
 		grid-template-columns: 6fr 5fr;
 		grid-template-rows: auto auto auto auto;
@@ -255,14 +261,14 @@
 	}
 	h1 {
 		grid-column: 1 / 3;
-		font-family: 'Jost', sans-serif;
+		font-family: 'Besley', serif;
 		font-weight: 500;
 		font-size: 28px;
 		line-height: 1.1;
 		color: var(--ink-mid);
 	}
 	h2 {
-		font-family: 'Jost', sans-serif;
+		font-family: 'Besley', serif;
 		font-weight: 500;
 		font-size: 24px;
 		line-height: 1.1;
@@ -287,7 +293,7 @@
 		padding: 8px 18px 10px;
 	}
 	.big {
-		font-family: 'Jost', sans-serif;
+		font-family: 'Besley', serif;
 		font-weight: 600;
 		font-size: 48px;
 		line-height: 1.1;
@@ -323,7 +329,7 @@
 		color: var(--ink-mid);
 	}
 	dd {
-		font-family: 'Jost', sans-serif;
+		font-family: 'Besley', serif;
 		font-weight: 600;
 		font-size: 28px;
 		line-height: 1.2;

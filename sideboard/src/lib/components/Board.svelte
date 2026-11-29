@@ -4,16 +4,17 @@
 	 *
 	 * Props: `{ vm: Viewmodel; forced?: string | null }`. `forced` is the `?screen=` test override,
 	 * used only when it names a real screen; otherwise `vm.screen` (server-chosen) decides.
-	 * `--fit` and `--ui-scale` are set on `.board`, so the stage and the emergency layer share them.
+	 * `--fit`, `--x`, `--y` and `--ui-scale` are set on `.board`, so the stage and the emergency layer share them.
 	 * Layers: inside `.stage`, the screen (one, or two while fading). After the stage, directly in
 	 * `.board`, the emergency layer, so it covers the viewport and not only the stage. One effect
 	 * hands the emergency and Act now ids to `sound` (alarm and chime).
 	 *
 	 * Offline (D16): when the client clock is running and the last stream frame is more than 90
 	 * seconds old on the monotonic clock (`performance.now()`), the screens get the viewmodel with `layout.actNow` swapped for `layout.offline`,
-	 * so the offline line paints in the hero slot of whichever screen is showing. Re-evaluated on
-	 * the clock tick and when a frame arrives. Never offline on the server or before mount. The
-	 * offline line's id joins the Act now ids given to `sound`, which chimes once per outage.
+	 * so the offline line paints in the Act now card of whichever screen is showing, and the board gets
+	 * the class `is-offline`, which dims the body under the card to 42 percent because its values are
+	 * stale. Re-evaluated on the clock tick and when a frame arrives. Never offline on the server or
+	 * before mount. The offline line's id joins the Act now ids given to `sound`, which chimes once per outage.
 	 */
 	import { onDestroy, untrack } from 'svelte';
 	import type { Screen, Viewmodel } from '#lib/types.ts';
@@ -102,7 +103,10 @@
 <div
 	class="board"
 	class:night={shown === 'night'}
+	class:is-offline={offline}
 	style:--fit={stage.fit}
+	style:--x={stage.x === null ? null : `${stage.x}px`}
+	style:--y={stage.y === null ? null : `${stage.y}px`}
 	style:--ui-scale={vm.layout.uiScale}
 >
 	<div class="stage">
