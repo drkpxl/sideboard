@@ -352,8 +352,7 @@ body:has(.board.night) {
 		display: flex;
 		align-items: baseline;
 		border-top: 2px solid var(--line);
-		line-height: 1;
-		white-space: nowrap;
+		line-height: 1.05;
 	}
 	.ag .t {
 		flex: none;
@@ -370,6 +369,7 @@ body:has(.board.night) {
 		font-weight: 400;
 		font-stretch: 88%;
 		min-width: 0;
+		overflow-wrap: break-word;
 		color: var(--cream-2);
 	}
 
@@ -441,15 +441,16 @@ body:has(.board.night) {
 		display: flex;
 		align-items: baseline;
 		gap: 28px;
-		white-space: nowrap;
 	}
 	.amb .next {
 		padding-top: 44px;
 	}
 	.amb .next .t {
 		font-size: 52px;
-		line-height: 1;
+		line-height: 1.05;
 		font-weight: 500;
+		min-width: 0;
+		overflow-wrap: break-word;
 	}
 
 	/* ================================================= morning */
@@ -516,7 +517,7 @@ body:has(.board.night) {
 		margin-top: 12px;
 	}
 	.mor .ag {
-		height: 50px;
+		min-height: 50px;
 		padding-top: 12px;
 		font-size: 28px;
 	}
@@ -629,7 +630,7 @@ body:has(.board.night) {
 		margin-top: 16px;
 	}
 	.eve .ag {
-		height: 92px;
+		min-height: 92px;
 		padding-top: 22px;
 		font-size: 50px;
 	}
@@ -852,7 +853,7 @@ body:has(.board.night) {
 			margin-top: 8px;
 		}
 		.mor .ag {
-			height: 36px;
+			min-height: 36px;
 			padding-top: 7px;
 			font-size: 23px;
 		}
@@ -916,7 +917,7 @@ body:has(.board.night) {
 			margin-top: 10px;
 		}
 		.eve .ag {
-			height: 60px;
+			min-height: 60px;
 			padding-top: 13px;
 			font-size: 36px;
 		}
@@ -1005,7 +1006,7 @@ body:has(.board.night) {
 			display: none;
 		}
 		.eve .ag {
-			height: min(60px, calc((100cqh - 56px) / 4));
+			min-height: min(60px, calc((100cqh - 56px) / 4));
 			padding-top: min(13px, calc((100cqh - 56px) / 4 * 0.2));
 			font-size: min(36px, calc((100cqh - 56px) / 4 * 0.58));
 		}
