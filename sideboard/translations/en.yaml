@@ -148,4 +148,4 @@ configuration:
     name: "Clock format"
     description: "Choose auto, 12 or 24 for the clock: when left out, auto follows the language of the board."
 network:
-  8090/tcp: "Web address of the board, which the tablet opens (the default is 8091 so that it sits beside Sideboard 1)"
+  8090/tcp: "Web address of the board, which the tablet opens (the default is 8090)"

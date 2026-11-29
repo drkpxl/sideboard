@@ -148,4 +148,4 @@ configuration:
     name: "Formato del reloj"
     description: "Elige auto, 12 o 24 para el reloj: si se omite, auto sigue el idioma del tablero."
 network:
-  8090/tcp: "Dirección web del tablero, que abre la tablet (por defecto es 8091 para convivir con Sideboard 1)"
+  8090/tcp: "Dirección web del tablero, que abre la tablet (por defecto es 8090)"

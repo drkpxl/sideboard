@@ -49,7 +49,7 @@ Authentication is handled through the Supervisor — the add-on never needs a to
 
 ## Install the beta
 
-The beta of Sideboard 2 installs beside 1.x as its own add-on, "Sideboard 2 beta", on port 8091, so nothing you run today is replaced. In Home Assistant open **Settings**, **Apps**, **Install app**, then **Repositories**, and add `https://github.com/drkpxl/sideboard#v2`. The `#v2` is the branch. The first install builds on the device and takes several minutes on a Raspberry Pi. [`sideboard/DOCS.md`](sideboard/DOCS.md) has the steps to install it, copy your 1.x options over, point the tablet at port 8091 and go back.
+The beta of Sideboard 2 installs as its own add-on, "Sideboard 2 beta", on port 8090. (Earlier betas used port 8091 so they could coexist with Sideboard 1.x; from 2.0.0-beta.4 the beta is the board on 8090 and 1.x is left stopped.) In Home Assistant open **Settings**, **Apps**, **Install app**, then **Repositories**, and add `https://github.com/drkpxl/sideboard#v2`. The `#v2` is the branch. The first install builds on the device and takes several minutes on a Raspberry Pi. [`sideboard/DOCS.md`](sideboard/DOCS.md) has the steps to install it, copy your 1.x options over and point the tablet at the board.
 
 ## Configuration reference
 

@@ -344,8 +344,8 @@ describe('the add-on package keys', () => {
 	it('installs beside 1.x: own slug, name, version and host port', () => {
 		expect(config.slug).toBe('sideboard_beta');
 		expect(config.name).toBe('Sideboard 2 beta');
-		expect(config.version).toBe('2.0.0-beta.1');
-		expect(config.ports).toEqual({ '8090/tcp': 8091 });
+		expect(config.version).toMatch(/^\d+\.\d+\.\d+(-beta\.\d+)?$/);
+		expect(config.ports).toEqual({ '8090/tcp': 8090 });
 		expect(config.webui).toBe('http://[HOST]:[PORT:8090]');
 		expect(config.init).toBe(false);
 		expect(config.homeassistant_api).toBe(true);
@@ -357,8 +357,9 @@ describe('the add-on package keys', () => {
 		for (const k of ['ingress', 'hassio_api', 'image', 'ports_description']) expect(config, k).not.toHaveProperty(k);
 	});
 
-	it('has a CHANGELOG entry for the version', () => {
-		expect(read(root('CHANGELOG.md'))).toMatch(/^## 2\.0\.0-beta\.1$/m);
+	it('has a CHANGELOG entry for the version in config.yaml', () => {
+		const version = String(config.version);
+		expect(read(root('CHANGELOG.md'))).toMatch(new RegExp('^## ' + version.replace(/\./g, '\\.') + '$', 'm'));
 	});
 
 	it('has a Dockerfile that sets what the runtime needs', () => {

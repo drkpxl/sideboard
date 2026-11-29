@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.0-beta.4
+
+- **The beta takes over port 8090.** The beta is now the board on the usual port; Sideboard 1.x is stopped and moves aside. In the options only the host port changed.
+
 ## 2.0.0-beta.3
 
 - **Fixed:** agenda rows and the ambient next-event line wrap onto a second line instead of running under the right column.

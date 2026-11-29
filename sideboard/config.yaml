@@ -1,5 +1,5 @@
 name: Sideboard 2 beta
-version: "2.0.0-beta.3"
+version: "2.0.0-beta.4"
 slug: sideboard_beta
 description: "A passive day dashboard for a wall tablet, with four screens: morning, evening, night and ambient"
 url: https://github.com/drkpxl/sideboard
@@ -12,7 +12,7 @@ map:
   - type: addon_config
     read_only: false
 ports:
-  8090/tcp: 8091
+  8090/tcp: 8090
 webui: http://[HOST]:[PORT:8090]
 options:
   weather_entity: weather.swadley_weather
