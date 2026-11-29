@@ -1,5 +1,14 @@
 # Changelog
 
+## 3.0.0
+
+- **The board is LLM-first.** The calm screen is composed by one pinned model (`llm_model`, default glm-5.3-flash) against an Ollama chat endpoint (`llm_url`, default https://ollama.com/api/chat) with a key in `llm_api_key`. Every `llm_interval_min` (default 15) the add-on sends the model a digest of the entities in `llm_entities` (52 by default), the family calendars, the daily forecast and the configured news feeds, plus the free-text `llm_context`. The model answers with 1 to 5 cards, at most one a hero word or number, plus a short footer. The answer is validated in code before it paints; the key is scrubbed from every error.
+- **New: the Sign screen.** Dark, one giant hero word or number with a short sub and a stat row, sized for reading across the kitchen. The model picks which entity is the hero each refresh. The night screen is unchanged.
+- **Safety stays in code.** Leak, carbon monoxide, smoke, severe weather and Home Assistant down are still computed by the tier code and still cover the screen; the model never votes on them.
+- **A failed model call shows an explicit state.** The screen reads MODEL / not answering with the scrubbed error, and the last good composition stays underneath.
+- **New options:** `llm_entities`, `llm_url`, `llm_api_key`, `llm_model`, `llm_interval_min`, `llm_timeout_s`, `llm_context`. A blank `llm_api_key` or `llm_url` or `llm_model` turns the model off and the board shows the WAKING state. A 1.1.0 options file still loads (the model is off until the keys are set).
+- **The image now builds the SvelteKit app** (two-stage Dockerfile: pnpm build, then Node 22 on the Home Assistant base image with full ICU).
+
 ## 2.0.0-beta.1
 
 A beta on the `v2` branch, not a release. Nothing here is published to the add-on store yet.

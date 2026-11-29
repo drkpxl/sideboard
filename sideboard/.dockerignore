@@ -1,0 +1,10 @@
+node_modules
+.svelte-kit
+build
+test
+scripts
+src
+tsconfig.json
+vite.config.ts
+*.md
+.DS_Store

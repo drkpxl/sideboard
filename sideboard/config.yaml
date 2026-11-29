@@ -1,7 +1,7 @@
 name: Sideboard
-version: "1.1.0"
+version: "3.0.0"
 slug: sideboard
-description: A passive, furniture-grade day dashboard for a wall tablet — morning, evening, and night screens
+description: An LLM-first wall board for the kitchen tablet. One model composes the calm screen every 15 minutes from your sensors; safety always stays in code.
 url: https://github.com/drkpxl/sideboard
 arch:
   - amd64
@@ -63,6 +63,65 @@ options:
   time_format: auto
   nws_alerts: true
   nws_user_agent: day-board-addon (set-your-contact@email.here)
+  llm_entities:
+    - weather.swadley_weather
+    - weather.lakewoodnws_kbjc
+    - sensor.acurite_5n1_b_2233_temperature
+    - sensor.acurite_5n1_b_2233_humidity
+    - sensor.acurite_433_cozy_cottage_temperature
+    - sensor.acurite_433_cozy_cottage_humidity
+    - sensor.nws_39_7605797_105_1342036_kbjc_visibility
+    - sensor.airnow_aqi
+    - sensor.kitchen_aqi
+    - sensor.airthings_wave2_025444_radon_1_day_average
+    - sensor.airthings_wave2_025444_radon_1_day_level
+    - sensor.kitchen_temperature
+    - sensor.kitchen_humidity
+    - binary_sensor.basement_water_leak_sensor_safety
+    - binary_sensor.basement_h5054_ade5_water_leak
+    - binary_sensor.basement_h5054_b401_water_leak
+    - binary_sensor.water_meter_10550481_leak_sensor_2
+    - binary_sensor.outside_doorbell_fire_alarm_sound
+    - binary_sensor.outside_driveway_fire_alarm_sound
+    - binary_sensor.0x00158d008bbc7657_contact
+    - binary_sensor.0x00158d008bbd4dc2_contact
+    - binary_sensor.0x00158d008bbc729b_contact
+    - cover.smart_garage_door_2305169042103561070348e1e9c6c3ce_garage
+    - binary_sensor.smart_garage_door_2305169042103561070348e1e9c6c3ce_problem
+    - binary_sensor.workday_sensor
+    - calendar.steve_stacey
+    - calendar.reminders
+    - sensor.waze_zeppelin_station
+    - sensor.energy_today
+    - sensor.smart_electric_meter_power
+    - sensor.electricity_rate_current
+    - sensor.electricity_peak_status
+    - sensor.water_today
+    - sensor.gas_consumption
+    - sensor.dryer_current_status
+    - sensor.dryer_remaining_time
+    - sensor.top_load_washer_current_status
+    - event.npr_topics_home_page_top_stories
+    - event.us_news_the_guardian
+    - sensor.yahoofinance_gspc
+    - sensor.yahoofinance_ixic
+    - sensor.yahoofinance_dow
+    - sensor.yahoofinance_mtn
+    - sensor.yahoofinance_googl
+    - sensor.copper_mountain
+    - sensor.ride_score
+    - binary_sensor.backyard_motion_2
+    - binary_sensor.side_yard_motion
+    - sensor.water_meter_10550481_temperature_2
+    - sensor.outside_doorbell_sound_level
+    - sensor.sun_next_rising
+    - sensor.sun_next_setting
+  llm_url: https://ollama.com/api/chat
+  llm_api_key: ""
+  llm_model: glm-5.3-flash
+  llm_interval_min: 15
+  llm_timeout_s: 45
+  llm_context: "The Hubert household in Wheat Ridge, Colorado. Steven, Stacey and their daughter Emmie (8). They ski; snow and resort conditions matter. Steven works at Alterra Mountain Company. Dog: Wyatt. Read from across the kitchen, so one big thing per screen."
 schema:
   weather_entity: str
   outdoor_weather_entity: str?
@@ -118,3 +177,11 @@ schema:
   time_format: list(auto|12|24)
   nws_alerts: bool
   nws_user_agent: str
+  llm_entities:
+    - str
+  llm_url: str
+  llm_api_key: password?
+  llm_model: str
+  llm_interval_min: int(1,240)
+  llm_timeout_s: int(5,300)
+  llm_context: str?
