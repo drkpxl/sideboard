@@ -722,6 +722,7 @@ body:has(.board.night) {
 		gap: 6px;
 		white-space: nowrap;
 	}
+	.prep .mkts .lab {
 		font-size: 11px;
 		margin-bottom: 0;
 	}
