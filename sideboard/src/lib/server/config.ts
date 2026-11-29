@@ -131,7 +131,8 @@ export function normalizeConfig(raw: RawConfig): Config {
 		nws: {
 			enabled: nws.enabled ?? false,
 			userAgent: nws.userAgent ?? 'day-board-addon'
-		}
+		},
+		setupPage: c.setupPage !== false
 	};
 }
 

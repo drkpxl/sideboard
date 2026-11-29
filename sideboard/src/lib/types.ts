@@ -165,6 +165,8 @@ export interface RawConfig {
 	language?: string | null;
 	timeFormat?: string | number | null;
 	nws?: Partial<NwsConfig>;
+	/** New in 2.x. `false` turns the /setup page off (404). Default true. */
+	setupPage?: boolean;
 }
 
 /**
@@ -209,6 +211,8 @@ export interface Config {
 	/** Default `auto`. */
 	timeFormat: TimeFormat;
 	nws: NwsConfig;
+	/** False answers 404 on /setup. Missing means true. */
+	setupPage?: boolean;
 }
 
 /**
@@ -254,6 +258,8 @@ export interface AddonOptions {
 	time_format?: string;
 	nws_alerts?: boolean;
 	nws_user_agent?: string;
+	/** New in 2.x. `false` turns the /setup page off. Missing means on. */
+	setup_page?: boolean;
 	/** New in 2. Indoor humidity sensor entity. */
 	indoor_humidity_entity?: string;
 	/** New in 2. Outdoor temperature sensor entity, used before the weather entity. */

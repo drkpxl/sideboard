@@ -371,6 +371,64 @@ export const SCENARIOS = {
   },
   // The same night lines and the bird with nothing for Act now and no emergency.
   'bird-night': { apply: nightWithBird },
+
+  // For the /setup page: a wide spread of synthetic entities (several that fit each option and
+  // a near miss for most), and three configured ones in trouble: the outdoor humidity sensor is
+  // unavailable, the radon sensor is unknown, the garage door cover is gone. Needs config.json.
+  'setup-wide': {
+    apply(w) {
+      setState(w, E.outHum, 'unavailable');
+      setState(w, E.radon, 'unknown');
+      remove(w, E.garage);
+      const num = (id, state, unit, dc, name, min = 5) => entity(w, id, state, {
+        ...(unit ? { unit_of_measurement: unit } : {}), ...(dc ? { device_class: dc } : {}),
+        state_class: 'measurement', friendly_name: name,
+      }, allAgo(min));
+      const bin = (id, state, dc, name) => entity(w, id, state, {
+        ...(dc ? { device_class: dc } : {}), friendly_name: name,
+      }, allAgo(120));
+      // Temperature, humidity, wind, air quality, meters: more of each, and wrong-class near misses.
+      num('sensor.test_garage_temperature', 61, '°F', 'temperature', 'Test Garage Temperature');
+      num('sensor.test_attic_temperature', 'unavailable', '°F', 'temperature', 'Test Attic Temperature');
+      num('sensor.test_bedroom_humidity', 41, '%', 'humidity', 'Test Bedroom Humidity');
+      num('sensor.test_roof_wind', 7, 'mph', 'wind_speed', 'Test Roof Wind');
+      num('sensor.test_indoor_aqi_upstairs', 9, null, 'aqi', 'Test Upstairs AQI');
+      num('sensor.test_energy_yesterday', 18.4, 'kWh', 'energy', 'Test Energy Yesterday');
+      num('sensor.test_water_main', 212, 'gal', 'water', 'Test Water Main');
+      num('sensor.test_gas_main', 480, 'ft³', 'gas', 'Test Gas Main');
+      num('sensor.test_phone_battery', 83, '%', 'battery', 'Test Phone Battery');
+      num('sensor.test_server_power', 40, 'W', 'power', 'Test Server Power');
+      // Radon in both units, and a duration in minutes and one in hours.
+      num('sensor.test_radon_basement', 55, 'Bq/m³', null, 'Test Radon Basement');
+      num('sensor.test_commute_alt', 31, 'min', 'duration', 'Test Commute Alternate');
+      num('sensor.test_travel_hours', 2, 'h', 'duration', 'Test Travel Hours');
+      // Weather, calendars, a to-do list and people.
+      entity(w, 'weather.test_cabin', 'cloudy', { temperature: 48, temperature_unit: '°F', friendly_name: 'Test Cabin' }, allAgo(10));
+      entity(w, 'calendar.test_holidays', 'off', { message: '', friendly_name: 'Test Holidays' }, allAgo(600));
+      entity(w, 'todo.test_chores', 2, { friendly_name: 'Test Chores' }, allAgo(600));
+      entity(w, 'person.test_guest', 'not_home', { friendly_name: 'Test Guest', source_type: 'gps' }, allAgo(90));
+      entity(w, 'device_tracker.test_phone', 'home', { friendly_name: 'Test Phone', source_type: 'router' }, allAgo(30));
+      // Safety sensors and openings.
+      bin('binary_sensor.test_leak_basement', 'off', 'moisture', 'Test Leak Basement');
+      bin('binary_sensor.test_leak_laundry', 'unavailable', 'moisture', 'Test Leak Laundry');
+      bin('binary_sensor.test_motion_hall', 'off', 'motion', 'Test Motion Hall');
+      bin('binary_sensor.test_smoke_hall', 'off', 'smoke', 'Test Smoke Hall');
+      bin('binary_sensor.test_smoke_kitchen', 'off', 'smoke', 'Test Smoke Kitchen');
+      bin('binary_sensor.test_co_hall', 'off', 'carbon_monoxide', 'Test CO Hall');
+      bin('binary_sensor.test_back_door', 'off', 'door', 'Test Back Door');
+      bin('binary_sensor.test_office_window', 'off', 'window', 'Test Office Window');
+      bin('binary_sensor.test_patio_opening', 'off', 'opening', 'Test Patio Opening');
+      bin('binary_sensor.test_side_garage_door', 'off', 'garage_door', 'Test Side Garage Door');
+      bin('binary_sensor.test_occupancy_office', 'on', 'occupancy', 'Test Office Occupancy');
+      bin('binary_sensor.test_workday_school', 'on', null, 'Test School Day');
+      entity(w, 'cover.test_second_garage', 'closed', { device_class: 'garage', friendly_name: 'Test Second Garage' }, allAgo(300));
+      entity(w, 'cover.test_driveway_gate', 'closed', { device_class: 'gate', friendly_name: 'Test Driveway Gate' }, allAgo(300));
+      entity(w, 'cover.test_living_blinds', 'open', { device_class: 'blind', friendly_name: 'Test Living Blinds' }, allAgo(300));
+      // The two sensors the app reads by attribute.
+      entity(w, 'sensor.test_nws_alerts', 0, { Alerts: [], friendly_name: 'Test NWS Alerts' }, allAgo(15));
+      entity(w, 'sensor.test_birdnet_yard', isoHA(w.nowMs - 30 * MIN), { CommonName: 'House Finch', friendly_name: 'Test Birdnet Yard' }, allAgo(30));
+    },
+  },
 };
 export const SCENARIO_NAMES = Object.keys(SCENARIOS);
 

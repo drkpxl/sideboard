@@ -11,6 +11,7 @@ import { nowMs } from '#lib/server/clock.ts';
 import { getConfig } from '#lib/server/config.ts';
 import { haConfigured } from '#lib/server/ha.ts';
 import { getHour12, getLocale, resolveLocale } from '#lib/server/i18n.ts';
+import { toCatalogEntry, type CatalogEntry } from '#lib/server/setup.ts';
 import type { GasToday, HaState, HaStates } from '#lib/types.ts';
 
 /** A calendar event as the pollers normalise it. */
@@ -87,6 +88,8 @@ const META: MetaState = { ...META_DEFAULTS };
 
 interface ServerState {
 	entities: HaStates;
+	/** Slim records for /setup: the entities that fit some add-on option, not just the tracked ones. */
+	catalog: CatalogEntry[];
 	calToday: CalEvent[];
 	calTomorrow: CalEvent[];
 	binsEvents: BinsEvent[];
@@ -111,6 +114,7 @@ interface ServerState {
 function freshState(): ServerState {
 	return {
 		entities: {},
+		catalog: [],
 		calToday: [],
 		calTomorrow: [],
 		binsEvents: [],
@@ -171,11 +175,20 @@ export function trackedIds(): string[] {
 export function applyStatesPoll(all: HaState[]): void {
 	const tracked = new Set(trackedIds());
 	const next: HaStates = {};
+	const catalog: CatalogEntry[] = [];
 	for (const e of all) {
 		// A null or malformed entry in the list is skipped, not fatal.
 		if (e && typeof e.entity_id === 'string' && tracked.has(e.entity_id)) next[e.entity_id] = e;
+		// The same poll feeds /setup: a slim record of every entity that fits some option.
+		try {
+			const c = toCatalogEntry(e);
+			if (c) catalog.push(c);
+		} catch {
+			// a malformed entry is skipped
+		}
 	}
 	S.entities = next;
+	S.catalog = catalog;
 	S.haOk = true;
 	S.statesFailures = 0;
 	S.lastStatesOkMs = nowMs();
@@ -203,6 +216,11 @@ export function getHaLink(): { offline: boolean; since: Date | null } {
 /** Tracked entities present in the last `/api/states` poll, full `HaState` each. */
 export function getStates(): HaStates {
 	return S.entities;
+}
+
+/** The slim records of the entities that fit some add-on option, from the last states poll (/setup). Read only. */
+export function getCatalog(): readonly CatalogEntry[] {
+	return S.catalog;
 }
 
 export function ent(id: string | null | undefined): HaState | null {

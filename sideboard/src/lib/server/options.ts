@@ -137,6 +137,8 @@ export function optionsToConfig(o: AddonOptions): RawConfig {
 		nws: {
 			enabled: typeof o.nws_alerts === 'boolean' ? o.nws_alerts : true,
 			userAgent: str(o.nws_user_agent, 'day-board-addon')
-		}
+		},
+		// Safe to omit: the /setup page is on unless the key says false.
+		setupPage: o.setup_page !== false
 	};
 }
