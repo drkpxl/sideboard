@@ -14,7 +14,8 @@ export type GroupId =
 	| 'safety'
 	| 'doors'
 	| 'commute'
-	| 'markets';
+	| 'markets'
+	| 'news';
 
 export interface OptionText {
 	name: string;
@@ -56,6 +57,8 @@ export interface Words {
 	update: string;
 	updateHint: string;
 	yamlLabel: string;
+	/** One line on the page: the editor key is set in the Configuration tab, never here. */
+	editorKey: string;
 	groups: Record<GroupId, string>;
 	choices: Record<string, string>;
 	options: Record<string, OptionText>;
@@ -101,6 +104,8 @@ const EN: Words = {
 	update: 'Update the YAML',
 	updateHint: 'Without JavaScript, press this to refresh the YAML from your choices.',
 	yamlLabel: 'Options as YAML',
+	editorKey:
+		'The editor\u2019s key (editor_api_key) is a secret: it is set in the add-on\u2019s Configuration tab, and this page never shows it or writes it into the YAML.',
 	groups: {
 		weather: 'Weather and outdoors',
 		indoors: 'Indoors',
@@ -110,9 +115,13 @@ const EN: Words = {
 		safety: 'Safety sensors',
 		doors: 'Doors',
 		commute: 'Commute',
-		markets: 'Markets'
+		markets: 'Markets',
+		news: 'News'
 	},
 	choices: {
+		off: 'Off',
+		shadow: 'Shadow: runs and logs, the board does not change',
+		live: 'Live: also shows the line it picks',
 		morning: 'Morning',
 		evening: 'Evening',
 		night: 'Night',
@@ -294,6 +303,26 @@ const EN: Words = {
 		nws_user_agent: {
 			name: 'Contact for the National Weather Service',
 			help: 'Sent with each request. Put an email address or a web page here.'
+		},
+		editor_mode: {
+			name: 'Editor mode',
+			help: 'Once in a while the editor may pick one line for the board from the weather, calendar, headlines and house readings. Shadow only logs its picks, see the /review page.'
+		},
+		news_feeds: {
+			name: 'News feeds',
+			help: 'Entities that carry headlines, like a feedreader event or a sensor with a list of titles. The editor uses up to eight.'
+		},
+		editor_url: {
+			name: 'Editor model address',
+			help: 'An Ollama chat endpoint. Blank means Ollama\u2019s cloud.'
+		},
+		editor_model: {
+			name: 'Editor model',
+			help: 'One model name. Blank keeps the editor off.'
+		},
+		editor_minutes: {
+			name: 'Minutes between editor runs',
+			help: 'How often the editor looks.'
 		}
 	}
 };
@@ -339,6 +368,8 @@ const ES: Words = {
 	update: 'Actualizar el YAML',
 	updateHint: 'Sin JavaScript, pulsa esto para actualizar el YAML con tus elecciones.',
 	yamlLabel: 'Opciones en YAML',
+	editorKey:
+		'La clave del editor (editor_api_key) es un secreto: se pone en la pestaña Configuración del complemento, y esta página nunca la muestra ni la escribe en el YAML.',
 	groups: {
 		weather: 'Clima y exterior',
 		indoors: 'Interior',
@@ -348,9 +379,13 @@ const ES: Words = {
 		safety: 'Sensores de seguridad',
 		doors: 'Puertas',
 		commute: 'Trayecto',
-		markets: 'Mercados'
+		markets: 'Mercados',
+		news: 'Noticias'
 	},
 	choices: {
+		off: 'Apagado',
+		shadow: 'Sombra: consulta y registra, el tablero no cambia',
+		live: 'En vivo: también muestra la línea que elige',
 		morning: 'Mañana',
 		evening: 'Tarde',
 		night: 'Noche',
@@ -535,6 +570,26 @@ const ES: Words = {
 		nws_user_agent: {
 			name: 'Contacto para el Servicio Meteorológico Nacional',
 			help: 'Se envía con cada consulta. Pon aquí un correo o una página web.'
+		},
+		editor_mode: {
+			name: 'Modo del editor',
+			help: 'De vez en cuando el editor puede elegir una línea para el tablero entre el clima, el calendario, los titulares y las lecturas de la casa. Sombra solo registra lo que elige: mira la página /review.'
+		},
+		news_feeds: {
+			name: 'Fuentes de noticias',
+			help: 'Entidades que traen titulares, como un evento de feedreader o un sensor con una lista de títulos. El editor usa hasta ocho.'
+		},
+		editor_url: {
+			name: 'Dirección del modelo del editor',
+			help: 'Un servidor de chat de Ollama. En blanco es la nube de Ollama.'
+		},
+		editor_model: {
+			name: 'Modelo del editor',
+			help: 'Un solo nombre de modelo. En blanco el editor sigue apagado.'
+		},
+		editor_minutes: {
+			name: 'Minutos entre rondas del editor',
+			help: 'Cada cuánto mira el editor.'
 		}
 	}
 };

@@ -1,5 +1,5 @@
 name: Sideboard 2 beta
-version: "2.0.0-beta.7"
+version: "2.0.0-beta.8"
 slug: sideboard_beta
 description: "A passive day dashboard for a wall tablet, with four screens: morning, evening, night and ambient"
 url: https://github.com/drkpxl/sideboard
@@ -71,6 +71,9 @@ options:
   sensor_silent_hours: 6
   ui_scale: 1
   language: ""
+  setup_page: true
+  editor_mode: "off"
+  news_feeds: []
 schema:
   weather_entity: str
   outdoor_weather_entity: str?
@@ -128,3 +131,11 @@ schema:
   ui_scale: float(0.6,1.4)?
   language: str?
   time_format: list(auto|12|24)?
+  setup_page: bool?
+  editor_mode: list(off|shadow|live)?
+  editor_url: url?
+  editor_api_key: password?
+  editor_model: str?
+  editor_minutes: int(5,120)?
+  news_feeds:
+    - str

@@ -10,6 +10,7 @@ import {
 	paintRows,
 	tierPaint
 } from '#lib/server/layout.ts';
+import { M, resetMemory } from '#lib/server/editor/memory.ts';
 import { S, trackedIds } from '#lib/server/state.ts';
 import { buildViewmodel } from '#lib/server/viewmodel.ts';
 import { calEvent, forecast, haState, putStates, setup, teardown } from '#lib/server/test-helpers.ts';
@@ -489,5 +490,120 @@ describe('markets strip (evening)', () => {
 	it('tracks the market entities in the state poll', () => {
 		populate(['sensor.test_sp500']);
 		expect(trackedIds()).toContain('sensor.test_sp500');
+||||||| db93495
+// ------------------------------------------------------------------- layout.notable (the editor)
+
+describe('layout.notable', () => {
+	const PICK = {
+		id: 'weather:rain',
+		text: 'Take an umbrella today',
+		minutes: 60,
+		kind: 'weather' as const,
+		until: '2026-03-11T20:00:00.000Z'
+	};
+	const live = (config: Record<string, unknown> = {}) => {
+		setup({ now: NOW, config: { editorMode: 'live', editorModel: 'm', ...config } });
+		resetMemory();
+		M.held = { ...PICK };
+		// Home Assistant is answering and there is something to read.
+		putStates(haState('sensor.test_kitchen_temperature', '68'));
+		S.haOk = true;
+	};
+
+	it('is null by default, and the key is always present', () => {
+		setup({ now: NOW });
+		resetMemory();
+		const l = buildViewmodel().layout;
+		expect(l).toHaveProperty('notable', null);
+		expect(emptyLayout().notable).toBeNull();
 	});
+
+	it('is the pick, with the label in the language of the board, in live mode', () => {
+		live();
+		expect(buildViewmodel().layout.notable).toEqual({
+			label: 'Worth knowing',
+			text: 'Take an umbrella today',
+			kind: 'weather',
+			until: '2026-03-11T20:00:00.000Z'
+		});
+		live({ language: 'es' });
+		expect(buildViewmodel().layout.notable?.label).toBe('Para saber');
+	});
+
+	it('is null in shadow mode and in off mode, even with a pick held', () => {
+		for (const editorMode of ['shadow', 'off']) {
+			live({ editorMode });
+			expect(buildViewmodel().layout.notable, editorMode).toBeNull();
+		}
+	});
+
+	it('is null once the pick has expired, and not before', () => {
+		live();
+		process.env.SIDEBOARD_NOW = '2026-03-11T19:59:59Z';
+		expect(buildViewmodel().layout.notable).not.toBeNull();
+		process.env.SIDEBOARD_NOW = '2026-03-11T20:00:00Z';
+		expect(buildViewmodel().layout.notable).toBeNull();
+		process.env.SIDEBOARD_NOW = '2026-03-11T23:00:00Z';
+		expect(buildViewmodel().layout.notable).toBeNull();
+	});
+
+	it('is null when there is no pick', () => {
+		live();
+		M.held = null;
+		expect(buildViewmodel().layout.notable).toBeNull();
+	});
+
+	it('is null while Home Assistant is not answering', () => {
+		live();
+		expect(buildViewmodel().layout.notable).not.toBeNull();
+		S.statesFailures = 3;
+		expect(buildViewmodel().layout.notable).toBeNull();
+		live();
+		setup({ now: NOW, haConfigured: false, config: { editorMode: 'live', editorModel: 'm' } });
+		resetMemory();
+		M.held = { ...PICK };
+		expect(buildViewmodel().layout.notable).toBeNull();
+	});
+
+	it('is null while an Emergency is showing', () => {
+		live();
+		putStates(haState('binary_sensor.test_leak_garage', 'on'));
+		const vm = buildViewmodel();
+		expect(vm.tiers.emergency.length).toBeGreaterThan(0);
+		expect(vm.layout.notable).toBeNull();
+		putStates(haState('binary_sensor.test_leak_garage', 'off'));
+		expect(buildViewmodel().layout.notable).not.toBeNull();
+	});
+
+	it('stays when an Act now line is showing: only an Emergency hides it', () => {
+		live();
+		putStates(haState('sensor.test_radon', '6.1', { unit_of_measurement: 'pCi/L' }));
+		const vm = buildViewmodel();
+		expect(vm.tiers.actNow.length).toBeGreaterThan(0);
+		expect(vm.tiers.emergency).toHaveLength(0);
+		expect(vm.layout.notable?.text).toBe('Take an umbrella today');
+	});
+
+	it('does not move any other key of layout, and the 1.x keys are untouched', () => {
+		live();
+		const withPick = buildViewmodel();
+		M.held = null;
+		const without = buildViewmodel();
+		const { notable: a, ...restA } = withPick.layout;
+		const { notable: b, ...restB } = without.layout;
+		expect(a).not.toBeNull();
+		expect(b).toBeNull();
+		expect(restA).toEqual(restB);
+		const { layout: _l1, ...v1 } = withPick;
+		const { layout: _l2, ...v2 } = without;
+		expect(v1).toEqual(v2);
+		expect(Object.keys(withPick.layout).slice(-2)).toEqual(['offline', 'notable']);
+	});
+
+	it('never carries the key, an entity id or a URL', () => {
+		live({ editorApiKey: 'secret-key-value' });
+		const json = JSON.stringify(buildViewmodel());
+		expect(json).not.toContain('secret-key-value');
+		expect(json).not.toContain('editor_api_key');
+		expect(json).not.toContain('editorApiKey');	});
 });

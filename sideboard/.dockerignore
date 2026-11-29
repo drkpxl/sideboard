@@ -20,3 +20,6 @@ vite.config.ts.timestamp-*
 .env
 .env.*
 local.config.json
+
+# The editor's local folders
+.sideboard/

@@ -150,5 +150,26 @@ configuration:
   time_format:
     name: "Formato del reloj"
     description: "Elige auto, 12 o 24 para el reloj: si se omite, auto sigue el idioma del tablero."
+  setup_page:
+    name: "Página de configuración"
+    description: "Sirve la página /setup, que solo lee y no cambia nada: apágala para que responda 404."
+  editor_mode:
+    name: "Modo del editor"
+    description: "Apagado no hace nada. Sombra consulta al modelo con un temporizador y guarda un registro, y el tablero no cambia. En vivo también muestra la línea que elige. La página /review muestra el registro."
+  editor_url:
+    name: "Dirección del modelo del editor"
+    description: "Un servidor de chat de Ollama: si se omite, se usa la nube de Ollama en https://ollama.com/api/chat. Un servidor de tu red se ve así: http://192.168.1.20:11434/api/chat."
+  editor_api_key:
+    name: "Clave del modelo del editor"
+    description: "Se envía a la dirección del modelo como clave de portador: déjala vacía para un servidor local. Se queda con las opciones del complemento y nunca se muestra en una página ni se escribe en el registro."
+  editor_model:
+    name: "Modelo del editor"
+    description: "Un solo nombre de modelo, como lo conoce la dirección del modelo. Si está vacío, el editor sigue apagado."
+  editor_minutes:
+    name: "Minutos entre rondas del editor"
+    description: "Cada cuánto mira el editor, de 5 a 120 minutos: si se omite, se usan 15."
+  news_feeds:
+    name: "Fuentes de noticias"
+    description: "Entidades de Home Assistant que traen titulares, como un evento de feedreader del tipo event.ejemplo o un sensor con un atributo titles. Se usan hasta ocho titulares."
 network:
   8090/tcp: "Dirección web del tablero, que abre la tablet (por defecto es 8090)"

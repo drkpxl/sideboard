@@ -372,6 +372,46 @@ export const SCENARIOS = {
   // The same night lines and the bird with nothing for Act now and no emergency.
   'bird-night': { apply: nightWithBird },
 
+  // For the editor: both headline shapes (a feedreader event with one title, a sensor with a list
+  // of titles, one of them over 140 characters and one that holds a link), events today and
+  // tomorrow, rain tonight, and two weather alerts on the alerts sensor (a warning that earns an
+  // Act now line and an advisory that does not). Needs a config that names the alerts sensor
+  // (`nwsAlertEntity`) and the two feeds (`newsFeeds`).
+  'editor-feeds': {
+    apply(w) {
+      const n = w.nowMs;
+      const today = localDate(n), tomorrow = localDate(n, 1);
+      w.hooks.hourly = richHourly;
+      w.calendars[E.family] = [
+        timed('Dentist appointment', atLocal(today, '15:30')),
+        timed('Team practice', atLocal(today, '17:30')),
+        timed('Library visit', atLocal(tomorrow, '08:30')),
+      ];
+      entity(w, 'event.test_headlines', isoHA(n - 20 * MIN), {
+        title: 'Test town council approves new library hours',
+        description: 'Synthetic description of the latest item.',
+        link: 'https://example.test/news/library-hours',
+        event_type: 'feedreader',
+        friendly_name: 'Test Headlines',
+      }, allAgo(20));
+      entity(w, 'sensor.test_news_titles', 3, {
+        titles: [
+          'Test road work closes Main Street on Friday',
+          `Test long headline ${'about the harvest festival '.repeat(8)}`,
+          'Test story at https://example.test/x about the new bus route',
+        ],
+        friendly_name: 'Test News Titles',
+      }, allAgo(10));
+      entity(w, E.nws, 2, {
+        Alerts: [
+          { Event: 'Wind Warning', Severity: 'Severe', Status: 'Actual', Headline: 'Wind Warning in effect', Ends: isoHA(n + 6 * HOUR), Expires: isoHA(n + 6 * HOUR) },
+          { Event: 'Frost Advisory', Severity: 'Minor', Status: 'Actual', Headline: 'Frost Advisory in effect', Ends: isoHA(n + 12 * HOUR), Expires: isoHA(n + 12 * HOUR) },
+        ],
+        friendly_name: 'Test NWS Alerts',
+      }, allAgo(15));
+    },
+  },
+
   // For the /setup page: a wide spread of synthetic entities (several that fit each option and
   // a near miss for most), and three configured ones in trouble: the outdoor humidity sensor is
   // unavailable, the radon sensor is unknown, the garage door cover is gone. Needs config.json.

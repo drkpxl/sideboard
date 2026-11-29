@@ -10,3 +10,6 @@ sideboard/playwright-report/
 sideboard/blob-report/
 sideboard/playwright/.cache/
 vite.config.ts.timestamp-*
+
+# The editor and the add-on write here when run from a checkout
+.sideboard/

@@ -16,6 +16,7 @@ import { dayPartTime, optionsToConfig } from '#lib/server/options.ts';
 import type {
 	AddonOptions,
 	Config,
+	EditorMode,
 	Entities,
 	RawConfig,
 	RawEntities,
@@ -24,6 +25,27 @@ import type {
 } from '#lib/types.ts';
 
 const ADDON_OPTIONS_PATH = '/data/options.json';
+/** Ollama's cloud chat endpoint: the editor's default. */
+export const DEFAULT_EDITOR_URL = 'https://ollama.com/api/chat';
+
+/** The editor's settings with every default filled in, so a config without them (a test fixture) reads as `off`. */
+export function editorSettings(c: Config = getConfig()): {
+	mode: EditorMode;
+	url: string;
+	key: string;
+	model: string;
+	minutes: number;
+	feeds: string[];
+} {
+	return {
+		mode: c.editorMode ?? 'off',
+		url: c.editorUrl ?? DEFAULT_EDITOR_URL,
+		key: c.editorApiKey ?? '',
+		model: c.editorModel ?? '',
+		minutes: c.editorMinutes ?? 15,
+		feeds: c.newsFeeds ?? []
+	};
+}
 const SCREENS: Screen[] = ['morning', 'evening', 'night', 'ambient'];
 
 const LIST_KEYS = ['leakSensors', 'coSensors', 'smokeSensors', 'doorSensors', 'garageDoors', 'marketEntities'] as const;
@@ -132,7 +154,16 @@ export function normalizeConfig(raw: RawConfig): Config {
 			enabled: nws.enabled ?? false,
 			userAgent: nws.userAgent ?? 'day-board-addon'
 		},
-		setupPage: c.setupPage !== false
+		setupPage: c.setupPage !== false,
+		editorMode: (['shadow', 'live'] as const).find((m) => m === String(c.editorMode ?? '').trim().toLowerCase()) ?? 'off',
+		editorUrl:
+			typeof c.editorUrl === 'string' && c.editorUrl.trim() !== '' ? c.editorUrl.trim() : DEFAULT_EDITOR_URL,
+		editorApiKey: typeof c.editorApiKey === 'string' ? c.editorApiKey.trim() : '',
+		editorModel: typeof c.editorModel === 'string' ? c.editorModel.trim() : '',
+		editorMinutes: Math.round(Math.min(120, Math.max(5, num(c.editorMinutes, 15)))),
+		newsFeeds: Array.isArray(c.newsFeeds)
+			? [...new Set(c.newsFeeds.filter((x): x is string => typeof x === 'string' && x.trim() !== '').map((x) => x.trim()))]
+			: []
 	};
 }
 

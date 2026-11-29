@@ -195,7 +195,15 @@ const FORM_ORDER = [
 	// display and language
 	'ui_scale',
 	'language',
-	'time_format'
+	'time_format',
+	// the setup page, then the editor and its feeds
+	'setup_page',
+	'editor_mode',
+	'editor_url',
+	'editor_api_key',
+	'editor_model',
+	'editor_minutes',
+	'news_feeds'
 ];
 
 /**
@@ -210,7 +218,11 @@ const HIDDEN = [
 	'prep_buffer_min',
 	'max_alerts',
 	'rain_prob_threshold',
-	'time_format'
+	'time_format',
+	'editor_url',
+	'editor_api_key',
+	'editor_model',
+	'editor_minutes'
 ];
 
 /**
@@ -262,6 +274,8 @@ const V1_SCHEMA: Record<string, string> = {
 	nws_user_agent: 'str'
 };
 const V1_LISTS = ['leak_sensors', 'co_sensors', 'smoke_sensors', 'door_sensors', 'garage_doors'];
+/** Keys added after the v2 schema above: the setup page, then the editor and its feeds. */
+const NEW_KEYS = ['setup_page', 'editor_mode', 'editor_url', 'editor_api_key', 'editor_model', 'editor_minutes', 'news_feeds', 'market_entities'];
 
 describe('config.yaml defaults are the owner\'s board', () => {
 	const fromOptions = normalizeConfig(optionsToConfig(options as unknown as AddonOptions));
@@ -330,7 +344,23 @@ describe('the options form', () => {
 		}
 		for (const k of V1_LISTS) expect(schema[k], k).toEqual(['str']);
 		expect(schema.sensor_places).toEqual([{ entity: 'str', place: 'str' }]);
-		expect(schemaKeys.length).toBe(Object.keys(V1_SCHEMA).length + V1_LISTS.length + 2);
+		expect(schemaKeys.length).toBe(Object.keys(V1_SCHEMA).length + V1_LISTS.length + 1 + NEW_KEYS.length);
+	});
+
+	it('adds the setup page and the editor as optional keys, and the feed list as a list of str', () => {
+		for (const k of NEW_KEYS) expect(schemaKeys, k).toContain(k);
+		expect(typeOf('setup_page')).toBe('bool?');
+		expect(typeOf('editor_mode')).toBe('list(off|shadow|live)?');
+		expect(typeOf('editor_url')).toBe('url?');
+		expect(typeOf('editor_api_key')).toBe('password?');
+		expect(typeOf('editor_model')).toBe('str?');
+		expect(typeOf('editor_minutes')).toBe('int(5,120)?');
+		expect(schema.news_feeds).toEqual(['str']);
+		// Only the mode and the feed list have a default: the editor is off and no feed is set.
+		expect(options.setup_page).toBe(true);
+		expect(options.editor_mode).toBe('off');
+		expect(options.news_feeds).toEqual([]);
+		for (const k of ['editor_url', 'editor_api_key', 'editor_model', 'editor_minutes']) expect(options, k).not.toHaveProperty(k);
 	});
 
 	it('has a schema type the Supervisor knows, and no entity picker type', () => {

@@ -9,10 +9,12 @@
  */
 
 import { now } from '#lib/server/clock.ts';
-import { getConfig } from '#lib/server/config.ts';
+import { editorSettings, getConfig } from '#lib/server/config.ts';
 import { getLocale } from '#lib/server/i18n.ts';
-import { ent } from '#lib/server/state.ts';
+import { ent, getHaLink } from '#lib/server/state.ts';
 import { adviceSentence, binsLine, eveningPrep, nightCondition, outsideTemp } from '#lib/server/derive.ts';
+import { liveHeldPick } from '#lib/server/editor/memory.ts';
+import { NOTABLE_LABEL, editorLang } from '#lib/server/editor/strings.ts';
 import { iconPath } from '#lib/server/icons.ts';
 import { paintSentences, paintStrings } from '#lib/server/paint-strings.ts';
 import { fmtDateLine, zonedParts } from '#lib/server/time.ts';
@@ -25,6 +27,7 @@ import type {
 	Layout,
 	LegacyViewmodel,
 	MorningPaint,
+	Notable,
 	PaintRow,
 	MarketQuote,
 	TierItem,
@@ -252,6 +255,20 @@ function ambientPaint(vm: LegacyViewmodel, a: Ambient): AmbientPaint {
 	};
 }
 
+/**
+ * The editor's one line, or null. Set only when the mode is `live`, the last valid pick has not expired,
+ * Home Assistant is answering and no Emergency is showing. In `shadow` and `off` it is always null.
+ * Plain code: the model's part ended when its answer was checked.
+ */
+export function notableLine(tiers: Pick<Tiers, 'emergency'>): Notable | null {
+	if (editorSettings().mode !== 'live') return null;
+	if (tiers.emergency.length > 0) return null;
+	if (getHaLink().offline) return null;
+	const pick = liveHeldPick();
+	if (!pick) return null;
+	return { label: NOTABLE_LABEL[editorLang()], text: pick.text, kind: pick.kind, until: pick.until };
+}
+
 /** Build the whole `layout` key from the 1.x keys, the ambient values and the tiers. */
 export function buildLayout(vm: LegacyViewmodel, ambient: Ambient, tiers: Tiers): Layout {
 	const hour = zonedParts(now()).h;
@@ -269,7 +286,8 @@ export function buildLayout(vm: LegacyViewmodel, ambient: Ambient, tiers: Tiers)
 		ambient: ambientPaint(vm, ambient),
 		emergency: tierPaint(tiers.emergency),
 		actNow: actNowPaint(tiers.actNow, vm.maxAlerts, vm.strings.moreAlertsTpl),
-		offline: offlinePaint()
+		offline: offlinePaint(),
+		notable: notableLine(tiers)
 	};
 }
 
@@ -331,6 +349,7 @@ export function emptyLayout(): Layout {
 		},
 		emergency: { classes: 'rows-0' },
 		actNow: { lines: [], more: null, classes: 'rows-0', rows: 0, longest: 0 },
-		offline: offlinePaint()
+		offline: offlinePaint(),
+		notable: null
 	};
 }
