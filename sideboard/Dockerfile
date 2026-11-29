@@ -25,7 +25,9 @@ COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 
 COPY . .
-RUN pnpm build
+# svelte-kit sync writes .svelte-kit/generated, which vite build needs. The
+# prepare script does not run under `pnpm build`, so run sync first.
+RUN pnpm exec svelte-kit sync && pnpm build
 
 # -------------------------------------------------------------- runtime stage
 FROM ${BUILD_FROM} AS runtime
