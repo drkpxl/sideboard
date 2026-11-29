@@ -3,8 +3,8 @@ node_modules
 build
 test
 scripts
-src
 tsconfig.json
 vite.config.ts
 *.md
 .DS_Store
+.dockerignore
