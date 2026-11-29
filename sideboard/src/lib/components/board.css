@@ -684,7 +684,7 @@ body:has(.board.night) {
 		padding: 24px 56px 0 44px;
 	}
 	.usage .u + .u {
-		margin-top: 18px;
+		margin-top: 14px;
 	}
 	.usage .uh {
 		display: flex;
@@ -719,22 +719,30 @@ body:has(.board.night) {
 		gap: 6px;
 		white-space: nowrap;
 	}
+	.usage .mkts .lab {
+		font-size: 11px;
+		margin-bottom: 0;
+	}
 	.usage .mkts .q b {
 		font-weight: 600;
-		font-size: 15px;
+		font-size: 14px;
 		letter-spacing: 0.02em;
 		color: var(--cream);
 	}
 	.usage .mkts .qv {
-		font-size: 15px;
+		font-size: 14px;
 		font-variant-numeric: tabular-nums;
 		color: var(--cream-2);
 	}
 	.usage .mkts .qv i {
 		font-style: normal;
-		font-size: 12px;
-		margin-left: 4px;
+		font-size: 11px;
+		margin-left: 3px;
 		color: var(--brass);
+	}
+	.usage .mkts .mrow {
+		gap: 0 12px;
+		margin-top: 2px;
 	}
 	.usage .mkts .qv i.down {
 		color: var(--cream-2);
