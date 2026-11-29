@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.0.2
+
+- **The model picks how full the wall is.** Every answer carries `fill`: "full" makes the hero dominate the whole height (560px), "roomy" leaves air around it, "tight" packs smaller when there is a lot to show. The client sizes all type from it.
+
 ## 3.0.1
 
 - **Light mode is daytime.** The board is paper white from 15 minutes after sunrise until 15 minutes before sunset, and dark outside that window. When the sun is already up, today's sunrise comes from `next_rising` shifted a day back (the entity reports tomorrow's).

@@ -814,6 +814,7 @@ export interface LlmView {
 	composition: {
 		cards: { role: 'hero' | 'stat' | 'line'; head: string; sub: string; label: string }[];
 		footer: string;
+		fill: 'full' | 'roomy' | 'tight';
 	} | null;
 	/** True within 15 min after sunrise or before sunset: the board paints light mode. */
 	lightWindow: boolean;

@@ -13,6 +13,7 @@
 	const hero = $derived(llm.composition?.cards.find((c) => c.role === 'hero') ?? null);
 	const rest = $derived(llm.composition?.cards.filter((c) => c.role !== 'hero') ?? []);
 	const footer = $derived(llm.composition?.footer ?? '');
+	const fill = $derived(llm.composition?.fill ?? 'roomy');
 
 	function clockText(): string {
 		const d = new Date(clock.nowMs ?? Date.now());
@@ -28,7 +29,7 @@
 	);
 </script>
 
-<div class="sign" class:light={llm.lightWindow} data-screen="sign">
+<div class="sign" class:light={llm.lightWindow} class:fill-full={fill === 'full'} class:fill-tight={fill === 'tight'} data-screen="sign">
 	<header class="top">
 		<div class="clock">{stamp}</div>
 		<div class="stamp">{composedAt ? `composed ${composedAt}` : ''}</div>
@@ -195,5 +196,45 @@
 		color: var(--dim);
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
+	}
+	/* The model picks how full the wall is. full: hero dominates the height. tight: pack smaller. */
+	.sign.fill-full .pane {
+		justify-content: space-evenly;
+		gap: 24px;
+	}
+	.sign.fill-full .hero-word {
+		font-size: 560px;
+	}
+	.sign.fill-full .sub {
+		font-size: 110px;
+	}
+	.sign.fill-full .stat .n {
+		font-size: 190px;
+	}
+	.sign.fill-full .stat .l {
+		font-size: 52px;
+	}
+	.sign.fill-full .row {
+		gap: 140px;
+		padding-top: 56px;
+	}
+	.sign.fill-tight .pane {
+		gap: 36px;
+	}
+	.sign.fill-tight .hero-word {
+		font-size: 200px;
+	}
+	.sign.fill-tight .sub {
+		font-size: 64px;
+	}
+	.sign.fill-tight .stat .n {
+		font-size: 110px;
+	}
+	.sign.fill-tight .stat .l {
+		font-size: 36px;
+	}
+	.sign.fill-tight .row {
+		gap: 80px;
+		padding-top: 32px;
 	}
 </style>

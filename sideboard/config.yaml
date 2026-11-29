@@ -1,5 +1,5 @@
 name: Sideboard
-version: "3.0.1"
+version: "3.0.2"
 slug: sideboard
 description: An LLM-first wall board for the kitchen tablet. One model composes the calm screen every 15 minutes from your sensors; safety always stays in code.
 url: https://github.com/drkpxl/sideboard

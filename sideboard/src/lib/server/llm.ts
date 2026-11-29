@@ -129,6 +129,11 @@ export interface Composition {
 	cards: Card[];
 	/** One short line under the cards, may be empty. */
 	footer: string;
+	/**
+	 * How full the wall should be: "full" uses the whole height (huge hero, tall stats),
+	 * "roomy" leaves air around the hero, "tight" packs everything small. Default "roomy".
+	 */
+	fill: 'full' | 'roomy' | 'tight';
 }
 
 /** What the board holds right now. */
@@ -359,7 +364,9 @@ export const SYSTEM_PROMPT = `You compose a wall board in a kitchen, read from a
 You get one JSON digest: the time, the zone, the safety lines already handled in code (never repeat them), the household's entities with friendly names and live values, today's and tomorrow's calendar events (each with at and upcoming), next_event (the next timed event today, already computed; use it as "Next at 10:30: Stacey's yoga", never as "now"), the daily forecast, the latest headlines, and market snapshots with their changes.
 
 Answer with JSON only. No other text, no code fence. Exactly this shape:
-{"cards": [{"role": "hero", "head": "...", "sub": "...", "label": ""}, ...], "footer": "..."}
+{"cards": [{"role": "hero", "head": "...", "sub": "...", "label": ""}, ...], "footer": "...", "fill": "roomy"}
+
+- "fill" chooses how much of the wall to use: "full" when the hero should dominate the whole height, "roomy" to leave air around it, "tight" when there is a lot to show and it should pack smaller. The client sizes type from it. Pick "full" for one big thing, "roomy" for a hero plus a few stats, "tight" only when nothing else fits.
 
 Rules:
 - At most one card has role "hero". Its head is one word or one number, as large as possible: a temperature like 34F, a word like SNOW, a time like 10:30. Never a sentence. An event's time can be a hero.
@@ -492,7 +499,10 @@ export function validateComposition(raw: unknown): Composition | null {
 	if (heroes > 1) return null;
 	if (cards.length < 1 || cards.length > 5) return null;
 	const footer = cleanText(r.footer, 60);
-	return { cards, footer };
+	const fillRaw = (r as Record<string, unknown>).fill;
+	const fill: Composition['fill'] =
+		fillRaw === 'full' || fillRaw === 'tight' ? fillRaw : 'roomy';
+	return { cards, footer, fill };
 }
 
 // --------------------------------------------------------------------------- the loop

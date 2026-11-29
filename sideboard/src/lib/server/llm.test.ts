@@ -242,6 +242,13 @@ describe('validateComposition', () => {
 		expect(validateComposition({ cards: [{ role: 'stat', head: '4:00', sub: '', label: '' }] })).toBeNull();
 		expect(validateComposition({ cards: [{ role: 'hero', head: '4:00', sub: 'Film screening', label: '' }] })).not.toBeNull();
 	});
+	it('reads fill and defaults to roomy', () => {
+		const base = { cards: [{ role: 'hero', head: 'SNOW', sub: '', label: '' }], footer: '' };
+		expect(validateComposition(base)?.fill).toBe('roomy');
+		expect(validateComposition({ ...base, fill: 'full' })?.fill).toBe('full');
+		expect(validateComposition({ ...base, fill: 'tight' })?.fill).toBe('tight');
+		expect(validateComposition({ ...base, fill: 'bogus' })?.fill).toBe('roomy');
+	});
 });
 
 describe('runOnce', () => {
