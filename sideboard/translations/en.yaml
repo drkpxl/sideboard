@@ -1,0 +1,151 @@
+configuration:
+  weather_entity:
+    name: "Weather"
+    description: "The weather entity that gives the forecasts, like weather.home: required, because the rain, overnight low and tomorrow lines come from it."
+  outdoor_weather_entity:
+    name: "Outdoor weather station"
+    description: "A second weather entity, like weather.local_station, preferred for the current outside temperature and conditions: when empty, the Weather entity is used."
+  outdoor_temp_entity:
+    name: "Outdoor temperature sensor"
+    description: "A sensor entity with the outside temperature, like sensor.garden_temperature: when empty, the outdoor weather station is used, then the Weather entity."
+  outdoor_humidity_entity:
+    name: "Outdoor humidity sensor"
+    description: "A sensor entity with the outside humidity, like sensor.garden_humidity: when empty, the outdoor weather station is used, then the Weather entity."
+  outdoor_wind_entity:
+    name: "Outdoor wind sensor"
+    description: "A sensor entity with the wind speed, like sensor.garden_wind_speed: when empty, the outdoor weather station is used, then the Weather entity."
+  nws_alerts:
+    name: "Built-in US weather warnings"
+    description: "Turn on to poll api.weather.gov for severe weather warnings, which works in the United States only: turn it off anywhere else, or fill in the warnings sensor below instead."
+  nws_alert_entity:
+    name: "Weather warnings sensor"
+    description: "A sensor entity from the NWS Alerts integration, like sensor.nws_alerts_home: when set it is the source of weather warnings, and when empty there are none from a sensor."
+  nws_user_agent:
+    name: "Contact for the weather service"
+    description: "The contact text the US weather service asks every client to send, so replace the placeholder with an app name and your own email, like sideboard (you@example.com): it is only used when built-in warnings are on."
+  indoor_temp_entity:
+    name: "Indoor temperature sensor"
+    description: "A sensor entity with the indoor temperature, like sensor.kitchen_temperature, ideally one near the tablet: when empty, no indoor temperature is shown."
+  indoor_humidity_entity:
+    name: "Indoor humidity sensor"
+    description: "A sensor entity with the indoor humidity, like sensor.kitchen_humidity: when empty, the high humidity check is off."
+  outdoor_aqi_entity:
+    name: "Outdoor air quality sensor"
+    description: "A sensor entity with the outdoor air quality index, like sensor.airnow_aqi: when empty, no outdoor air quality is shown and there is no air quality warning."
+  indoor_aqi_entity:
+    name: "Indoor air quality sensor"
+    description: "A sensor entity with the indoor air quality index, like sensor.kitchen_aqi: when empty, no indoor air quality is shown."
+  radon_sensor:
+    name: "Radon sensor"
+    description: "A radon sensor entity that reports pCi/L or Bq/m3, like sensor.basement_radon_1_day_average: when empty, radon is not checked."
+  energy_today_entity:
+    name: "Energy used today"
+    description: "A sensor entity with the energy used today that resets at midnight, like sensor.energy_today: when empty, the energy figures are left out."
+  water_today_entity:
+    name: "Water used today"
+    description: "A sensor entity with the water used today that resets at midnight, like sensor.water_today: when empty, the water figures are left out."
+  gas_total_entity:
+    name: "Gas meter"
+    description: "A sensor entity for a cumulative gas meter, like sensor.gas_consumption, from which the day total is worked out: when empty, no gas figure is shown."
+  gas_therms_per_ft3:
+    name: "Therms per cubic foot of gas"
+    description: "The factor that turns cubic feet of gas into therms, which only matters for a meter that counts in cubic feet: when left out, 0.01037 is used."
+  family_calendar:
+    name: "Family calendar"
+    description: "The calendar entity for the agenda and the countdown, like calendar.family: required."
+  bins_source:
+    name: "Bins reminders"
+    description: "A calendar or to-do entity whose events name the trash, recycling or compost nights, like calendar.bins: when empty, the bins reminder is not shown."
+  leak_sensors:
+    name: "Water leak sensors"
+    description: "A list of binary_sensor entities, like binary_sensor.basement_leak: a leak turns the whole board red, an entity the board cannot read shows as offline on the board, and an empty list means no leak is watched."
+  co_sensors:
+    name: "Carbon monoxide sensors"
+    description: "A list of ppm sensor entities or binary_sensor entities, like sensor.hall_co: carbon monoxide turns the board red, an entity the board cannot read shows as offline on the board, and an empty list means none is watched."
+  smoke_sensors:
+    name: "Smoke alarms"
+    description: "A list of binary_sensor entities, like binary_sensor.hall_smoke: smoke turns the board red, an entity the board cannot read shows as offline on the board, and an empty list means none is watched."
+  sensor_places:
+    name: "Places of the safety sensors"
+    description: "Pairs of a sensor entity and the place it is in, so an alert reads Leak detected: garage instead of an entity name: a sensor without a pair is named from its entity, and an empty list adds no places."
+    fields:
+      entity:
+        name: "Sensor"
+        description: "The entity id of one of the safety sensors above, like binary_sensor.garage_leak."
+      place:
+        name: "Place"
+        description: "A short word for where it is, like garage."
+  door_sensors:
+    name: "Door sensors"
+    description: "A list of binary_sensor entities where on means open, like binary_sensor.front_door_contact: they feed the closed-up check at night, and an empty list means doors are not checked."
+  garage_doors:
+    name: "Garage doors"
+    description: "A list of cover entities, like cover.garage_door, where anything but closed counts as open: they feed the closed-up check at night, and an empty list means no garage door is checked."
+  commute_sensor:
+    name: "Commute time sensor"
+    description: "A travel time sensor entity from Waze or Google, like sensor.commute_to_work: when empty, no commute time is shown."
+  workday_sensor:
+    name: "Workday sensor"
+    description: "The binary_sensor entity from the Workday integration, like binary_sensor.workday_sensor, so the commute shows on workdays only: when empty, it shows every day."
+  commute_presence:
+    name: "Commuting person"
+    description: "A person entity, like person.alex, so the commute shows only when that person is home: when empty, it shows whoever is home."
+  birdnet_sensor:
+    name: "BirdNET-Go sensor"
+    description: "The sensor entity from BirdNET-Go, like sensor.birdnet_last_detection, which shows the latest bird heard: when empty, no bird is shown."
+  bird_max_age_hours:
+    name: "Hours a bird stays on screen"
+    description: "How many hours old a bird detection may be and still show, from 1 to 72: when left out, 12 is used."
+  morning_start:
+    name: "Morning starts"
+    description: "The time the morning screen starts, as HH:MM on a 24-hour clock, like 05:30."
+  morning_end:
+    name: "Morning ends"
+    description: "The time the morning screen ends, as HH:MM on a 24-hour clock, like 09:30."
+  evening_start:
+    name: "Evening starts"
+    description: "The time the evening screen starts, as HH:MM on a 24-hour clock, like 16:30."
+  evening_end:
+    name: "Evening ends"
+    description: "The time the evening screen ends and the night screen begins, as HH:MM on a 24-hour clock, like 22:30."
+  day_shows:
+    name: "Screen for the middle of the day"
+    description: "The screen shown between the morning and evening: ambient, morning, evening or night."
+  prep_buffer_min:
+    name: "Minutes to get ready"
+    description: "How many minutes before the next event the countdown aims for, from 0 to 180: when left out, 15 is used."
+  aqi_alert_threshold:
+    name: "Air quality warning level"
+    description: "The outdoor air quality index at or above which the board shows a warning, from 0 to 500."
+  co_alert_ppm:
+    name: "Carbon monoxide level (ppm)"
+    description: "The carbon monoxide level in ppm at or above which a ppm sensor turns the board red, from 0 to 1000."
+  radon_alert_pci_l:
+    name: "Radon warning level (pCi/L)"
+    description: "The radon level in pCi/L at or above which the board shows a warning, where 4 is the US action level."
+  indoor_humidity_high:
+    name: "High indoor humidity (%)"
+    description: "The indoor humidity in percent at or above which the board shows a warning, from 0 to 100: remove the value to turn the check off."
+  indoor_temp_low:
+    name: "Cold house temperature"
+    description: "The indoor temperature at or below which the board shows House is cold, in the unit of your sensor with no conversion, like 55 for Fahrenheit or 13 for Celsius: remove the value to turn the check off."
+  sensor_silent_hours:
+    name: "Hours of silence before a sensor is flagged"
+    description: "How many hours a numeric safety sensor may go without a report before the board flags it, from 1 to 720: remove the value to turn the check off."
+  max_alerts:
+    name: "Most warnings shown at once"
+    description: "The most warning lines on screen at once, from 1 to 6, with a plus more line for the rest: when left out, 3 is used."
+  rain_prob_threshold:
+    name: "Rain chance for an umbrella (%)"
+    description: "The chance of rain in percent at which the board suggests an umbrella, from 0 to 100: when left out, 40 is used."
+  ui_scale:
+    name: "Text size"
+    description: "A number from 0.6 to 1.4 that scales the large type, found with the /size page on the tablet: when empty, 1 is used."
+  language:
+    name: "Language"
+    description: "The language code of the board, en for English or es for Spanish: when empty, the board follows the language of Home Assistant."
+  time_format:
+    name: "Clock format"
+    description: "Choose auto, 12 or 24 for the clock: when left out, auto follows the language of the board."
+network:
+  8090/tcp: "Web address of the board, which the tablet opens (the default is 8091 so that it sits beside Sideboard 1)"

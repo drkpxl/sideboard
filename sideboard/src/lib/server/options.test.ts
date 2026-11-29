@@ -408,17 +408,20 @@ describe('config.yaml', () => {
 	it('has every option in the schema, and a schema key without a default only when it is optional', () => {
 		const options = keysOf('options');
 		const schema = keysOf('schema');
-		expect(options.length).toBeGreaterThan(40);
+		// Sanity floor: the form shows 40 defaults and hides 7 tuning options (addon-defaults.test.ts).
+		expect(options.length).toBeGreaterThan(30);
 		// Every default has a schema entry.
 		expect(options.filter((k) => !schema.includes(k))).toEqual([]);
 		// A key may be schema-only when its schema type ends in `?`.
 		const schemaOnly = schema.filter((k) => !options.includes(k));
-		expect(schemaOnly).toContain('indoor_temp_low');
+		// The tuning options whose app default is the owner's value are hidden (see addon-defaults.test.ts).
+		expect(schemaOnly).toContain('birdnet_sensor');
 		for (const k of schemaOnly) expect(schemaType(k)?.endsWith('?')).toBe(true);
 	});
 
-	it('R11 S15: indoor_temp_low has no default, so the check is off until the owner sets it', () => {
-		expect(keysOf('options')).not.toContain('indoor_temp_low');
+	it('R11 S15: indoor_temp_low is optional in the schema, and the mapper keeps it off when it is missing', () => {
+		// Phase 3: config.yaml carries the owner's own 55 as the default (the add-on defaults are his
+		// config, proved equal in addon-defaults.test.ts), so the default is no longer absent.
 		expect(keysOf('schema')).toContain('indoor_temp_low');
 		expect(schemaType('indoor_temp_low')).toBe('float?');
 		expect(optionsToConfig({} as AddonOptions).indoorTempLow).toBeNull();
@@ -448,7 +451,6 @@ describe('config.yaml', () => {
 		line('  sensor_silent_hours: 6');
 		line('  ui_scale: 1');
 		line('  smoke_sensors: \\[\\]');
-		line('  sensor_places: \\[\\]');
 		line('  indoor_humidity_high: int\\(0,100\\)\\?');
 		line('  indoor_temp_low: float\\?');
 		line('  sensor_silent_hours: int\\(1,720\\)\\?');
@@ -462,7 +464,7 @@ describe('config.yaml', () => {
 			'outdoor_humidity_entity',
 			'outdoor_wind_entity'
 		]) {
-			line(`  ${k}: ""`);
+			// The defaults are the owner's sensors now (addon-defaults.test.ts), so only the type is fixed here.
 			line(`  ${k}: str\\?`);
 		}
 	});

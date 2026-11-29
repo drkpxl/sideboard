@@ -1,0 +1,22 @@
+# Keep the build context small: the Supervisor sends this folder to Docker on the
+# Home Assistant host. Dependencies are installed and the app is built in the image.
+node_modules
+build
+.svelte-kit
+.git
+.gitignore
+.DS_Store
+
+# Test output and scratch
+test-results
+playwright-report
+blob-report
+playwright/.cache
+coverage
+*.log
+vite.config.ts.timestamp-*
+
+# Never in an image
+.env
+.env.*
+local.config.json

@@ -1,0 +1,151 @@
+configuration:
+  weather_entity:
+    name: "Tiempo"
+    description: "La entidad weather que da los pronósticos, como weather.casa: obligatoria, porque de ella salen la lluvia, la mínima de la noche y el mañana."
+  outdoor_weather_entity:
+    name: "Estación meteorológica exterior"
+    description: "Una segunda entidad weather, como weather.estacion_local, preferida para la temperatura y las condiciones actuales del exterior: si está vacía, se usa la entidad de Tiempo."
+  outdoor_temp_entity:
+    name: "Sensor de temperatura exterior"
+    description: "Una entidad sensor con la temperatura exterior, como sensor.jardin_temperatura: si está vacía, se usa la estación exterior y después la entidad de Tiempo."
+  outdoor_humidity_entity:
+    name: "Sensor de humedad exterior"
+    description: "Una entidad sensor con la humedad exterior, como sensor.jardin_humedad: si está vacía, se usa la estación exterior y después la entidad de Tiempo."
+  outdoor_wind_entity:
+    name: "Sensor de viento exterior"
+    description: "Una entidad sensor con la velocidad del viento, como sensor.jardin_viento: si está vacía, se usa la estación exterior y después la entidad de Tiempo."
+  nws_alerts:
+    name: "Avisos meteorológicos de EE. UU. integrados"
+    description: "Actívalo para consultar api.weather.gov y mostrar avisos de tiempo severo, algo que solo funciona en Estados Unidos: desactívalo en cualquier otro lugar o rellena el sensor de avisos de abajo."
+  nws_alert_entity:
+    name: "Sensor de avisos meteorológicos"
+    description: "Una entidad sensor de la integración NWS Alerts, como sensor.nws_alerts_casa: si se indica, es la fuente de los avisos meteorológicos, y si está vacía no hay avisos de un sensor."
+  nws_user_agent:
+    name: "Contacto para el servicio meteorológico"
+    description: "El texto de contacto que el servicio meteorológico de EE. UU. pide a cada cliente, así que cambia el texto de ejemplo por un nombre de aplicación y tu propio correo, como sideboard (tu@ejemplo.com): solo se usa con los avisos integrados activados."
+  indoor_temp_entity:
+    name: "Sensor de temperatura interior"
+    description: "Una entidad sensor con la temperatura interior, como sensor.cocina_temperatura, mejor una cercana a la tablet: si está vacía, no se muestra temperatura interior."
+  indoor_humidity_entity:
+    name: "Sensor de humedad interior"
+    description: "Una entidad sensor con la humedad interior, como sensor.cocina_humedad: si está vacía, la comprobación de humedad alta queda desactivada."
+  outdoor_aqi_entity:
+    name: "Sensor de calidad del aire exterior"
+    description: "Una entidad sensor con el índice de calidad del aire exterior, como sensor.airnow_aqi: si está vacía, no se muestra la calidad del aire exterior ni hay aviso de calidad del aire."
+  indoor_aqi_entity:
+    name: "Sensor de calidad del aire interior"
+    description: "Una entidad sensor con el índice de calidad del aire interior, como sensor.cocina_aqi: si está vacía, no se muestra la calidad del aire interior."
+  radon_sensor:
+    name: "Sensor de radón"
+    description: "Una entidad sensor de radón que informe en pCi/L o Bq/m3, como sensor.sotano_radon_media_1_dia: si está vacía, no se comprueba el radón."
+  energy_today_entity:
+    name: "Energía usada hoy"
+    description: "Una entidad sensor con la energía usada hoy que se reinicie a medianoche, como sensor.energia_hoy: si está vacía, se omiten las cifras de energía."
+  water_today_entity:
+    name: "Agua usada hoy"
+    description: "Una entidad sensor con el agua usada hoy que se reinicie a medianoche, como sensor.agua_hoy: si está vacía, se omiten las cifras de agua."
+  gas_total_entity:
+    name: "Contador de gas"
+    description: "Una entidad sensor de un contador de gas acumulado, como sensor.consumo_gas, de la que se calcula el total del día: si está vacía, no se muestra cifra de gas."
+  gas_therms_per_ft3:
+    name: "Termias por pie cúbico de gas"
+    description: "El factor que convierte pies cúbicos de gas en termias, que solo importa con un contador que cuenta en pies cúbicos: si se omite, se usa 0.01037."
+  family_calendar:
+    name: "Calendario familiar"
+    description: "La entidad calendar para la agenda y la cuenta atrás, como calendar.familia: obligatoria."
+  bins_source:
+    name: "Recordatorios de contenedores"
+    description: "Una entidad calendar o todo cuyos eventos nombren las noches de basura, reciclaje o compost, como calendar.basura: si está vacía, no se muestra el recordatorio de contenedores."
+  leak_sensors:
+    name: "Sensores de fuga de agua"
+    description: "Una lista de entidades binary_sensor, como binary_sensor.sotano_fuga: una fuga pone todo el tablero en rojo, una entidad que el tablero no puede leer aparece como sin conexión en el tablero, y una lista vacía significa que no se vigila ninguna fuga."
+  co_sensors:
+    name: "Sensores de monóxido de carbono"
+    description: "Una lista de entidades sensor en ppm o binary_sensor, como sensor.pasillo_co: el monóxido de carbono pone el tablero en rojo, una entidad que el tablero no puede leer aparece como sin conexión en el tablero, y una lista vacía significa que no se vigila ninguno."
+  smoke_sensors:
+    name: "Detectores de humo"
+    description: "Una lista de entidades binary_sensor, como binary_sensor.pasillo_humo: el humo pone el tablero en rojo, una entidad que el tablero no puede leer aparece como sin conexión en el tablero, y una lista vacía significa que no se vigila ninguno."
+  sensor_places:
+    name: "Lugares de los sensores de seguridad"
+    description: "Pares de una entidad sensor y el lugar donde está, para que un aviso diga Fuga detectada: garaje en vez del nombre de una entidad: un sensor sin par se nombra por su entidad, y una lista vacía no añade lugares."
+    fields:
+      entity:
+        name: "Sensor"
+        description: "El id de entidad de uno de los sensores de seguridad de arriba, como binary_sensor.garaje_fuga."
+      place:
+        name: "Lugar"
+        description: "Una palabra corta para el lugar, como garaje."
+  door_sensors:
+    name: "Sensores de puerta"
+    description: "Una lista de entidades binary_sensor donde on significa abierta, como binary_sensor.puerta_principal_contacto: alimentan la comprobación de cierre nocturno, y una lista vacía significa que no se comprueban las puertas."
+  garage_doors:
+    name: "Puertas de garaje"
+    description: "Una lista de entidades cover, como cover.puerta_garaje, donde todo lo que no sea cerrada cuenta como abierta: alimentan la comprobación de cierre nocturno, y una lista vacía significa que no se comprueba ninguna puerta de garaje."
+  commute_sensor:
+    name: "Sensor del tiempo de trayecto"
+    description: "Una entidad sensor de tiempo de viaje de Waze o Google, como sensor.trayecto_trabajo: si está vacía, no se muestra el tiempo de trayecto."
+  workday_sensor:
+    name: "Sensor de día laborable"
+    description: "La entidad binary_sensor de la integración Workday, como binary_sensor.workday_sensor, para que el trayecto salga solo en días laborables: si está vacía, sale todos los días."
+  commute_presence:
+    name: "Persona que viaja al trabajo"
+    description: "Una entidad person, como person.alex, para que el trayecto salga solo cuando esa persona está en casa: si está vacía, sale esté quien esté en casa."
+  birdnet_sensor:
+    name: "Sensor de BirdNET-Go"
+    description: "La entidad sensor de BirdNET-Go, como sensor.birdnet_ultima_deteccion, que muestra el último pájaro oído: si está vacía, no se muestra ningún pájaro."
+  bird_max_age_hours:
+    name: "Horas que un pájaro sigue en pantalla"
+    description: "Cuántas horas puede tener una detección de pájaro para seguir mostrándose, de 1 a 72: si se omite, se usa 12."
+  morning_start:
+    name: "Empieza la mañana"
+    description: "La hora en que empieza la pantalla de la mañana, como HH:MM en reloj de 24 horas, por ejemplo 05:30."
+  morning_end:
+    name: "Termina la mañana"
+    description: "La hora en que termina la pantalla de la mañana, como HH:MM en reloj de 24 horas, por ejemplo 09:30."
+  evening_start:
+    name: "Empieza la tarde"
+    description: "La hora en que empieza la pantalla de la tarde, como HH:MM en reloj de 24 horas, por ejemplo 16:30."
+  evening_end:
+    name: "Termina la tarde"
+    description: "La hora en que termina la pantalla de la tarde y empieza la de la noche, como HH:MM en reloj de 24 horas, por ejemplo 22:30."
+  day_shows:
+    name: "Pantalla del mediodía"
+    description: "La pantalla que se muestra entre la mañana y la tarde: ambient, morning, evening o night."
+  prep_buffer_min:
+    name: "Minutos para prepararse"
+    description: "Cuántos minutos antes del próximo evento apunta la cuenta atrás, de 0 a 180: si se omite, se usa 15."
+  aqi_alert_threshold:
+    name: "Nivel de aviso de calidad del aire"
+    description: "El índice de calidad del aire exterior a partir del cual el tablero muestra un aviso, de 0 a 500."
+  co_alert_ppm:
+    name: "Nivel de monóxido de carbono (ppm)"
+    description: "El nivel de monóxido de carbono en ppm a partir del cual un sensor en ppm pone el tablero en rojo, de 0 a 1000."
+  radon_alert_pci_l:
+    name: "Nivel de aviso de radón (pCi/L)"
+    description: "El nivel de radón en pCi/L a partir del cual el tablero muestra un aviso, donde 4 es el nivel de acción de EE. UU."
+  indoor_humidity_high:
+    name: "Humedad interior alta (%)"
+    description: "La humedad interior en porcentaje a partir de la cual el tablero muestra un aviso, de 0 a 100: quita el valor para desactivar la comprobación."
+  indoor_temp_low:
+    name: "Temperatura de casa fría"
+    description: "La temperatura interior a la que o por debajo de la cual el tablero muestra que la casa está fría, en la unidad de tu sensor y sin conversión, como 55 para Fahrenheit o 13 para Celsius: quita el valor para desactivar la comprobación."
+  sensor_silent_hours:
+    name: "Horas de silencio antes de marcar un sensor"
+    description: "Cuántas horas puede pasar un sensor de seguridad numérico sin informar antes de que el tablero lo marque, de 1 a 720: quita el valor para desactivar la comprobación."
+  max_alerts:
+    name: "Máximo de avisos a la vez"
+    description: "El máximo de líneas de aviso en pantalla a la vez, de 1 a 6, con una línea de más para el resto: si se omite, se usa 3."
+  rain_prob_threshold:
+    name: "Probabilidad de lluvia para el paraguas (%)"
+    description: "La probabilidad de lluvia en porcentaje a partir de la cual el tablero sugiere un paraguas, de 0 a 100: si se omite, se usa 40."
+  ui_scale:
+    name: "Tamaño del texto"
+    description: "Un número de 0.6 a 1.4 que escala el texto grande, que se encuentra con la página /size en la tablet: si está vacío, se usa 1."
+  language:
+    name: "Idioma"
+    description: "El código de idioma del tablero, en para inglés o es para español: si está vacío, el tablero sigue el idioma de Home Assistant."
+  time_format:
+    name: "Formato del reloj"
+    description: "Elige auto, 12 o 24 para el reloj: si se omite, auto sigue el idioma del tablero."
+network:
+  8090/tcp: "Dirección web del tablero, que abre la tablet (por defecto es 8091 para convivir con Sideboard 1)"

@@ -1,84 +1,90 @@
-name: Sideboard
-version: "1.1.0"
-slug: sideboard
-description: A passive, furniture-grade day dashboard for a wall tablet — morning, evening, and night screens
+name: Sideboard 2 beta
+version: "2.0.0-beta.1"
+slug: sideboard_beta
+description: "A passive day dashboard for a wall tablet, with four screens: morning, evening, night and ambient"
 url: https://github.com/drkpxl/sideboard
 arch:
   - amd64
   - aarch64
-  - armv7
 init: false
 homeassistant_api: true
+map:
+  - type: addon_config
+    read_only: false
 ports:
-  8090/tcp: 8090
-ports_description:
-  8090/tcp: Dashboard web UI (point your kiosk browser here)
+  8090/tcp: 8091
 webui: http://[HOST]:[PORT:8090]
 options:
   weather_entity: weather.swadley_weather
   outdoor_weather_entity: weather.lakewoodnws_kbjc
+  outdoor_temp_entity: sensor.acurite_5n1_b_2233_temperature
+  outdoor_humidity_entity: sensor.acurite_5n1_b_2233_humidity
+  outdoor_wind_entity: sensor.acurite_5n1_b_2233_wind_average
+  nws_alerts: true
+  nws_alert_entity: sensor.nws_alerts_lakewood_nws_alerts_alerts
+  nws_user_agent: day-board-addon (set-your-contact@email.here)
   indoor_temp_entity: sensor.kitchen_temperature
-  indoor_humidity_entity: ""
-  outdoor_temp_entity: ""
-  outdoor_humidity_entity: ""
-  outdoor_wind_entity: ""
+  indoor_humidity_entity: sensor.kitchen_humidity
   outdoor_aqi_entity: sensor.airnow_aqi
   indoor_aqi_entity: sensor.kitchen_aqi
+  radon_sensor: sensor.airthings_wave2_025444_radon_1_day_average
   energy_today_entity: sensor.energy_today
   water_today_entity: sensor.water_today
   gas_total_entity: sensor.gas_consumption
   family_calendar: calendar.steve_stacey
   bins_source: calendar.reminders
-  nws_alert_entity: sensor.nws_alerts_lakewood_nws_alerts_alerts
   leak_sensors:
     - binary_sensor.basement_water_leak_sensor_safety
     - binary_sensor.water_meter_10550481_leak_sensor_2
   co_sensors: []
   smoke_sensors: []
-  sensor_places: []
-  radon_sensor: ""
-  door_sensors: []
-  garage_doors: []
-  birdnet_sensor: ""
-  commute_sensor: ""
-  workday_sensor: ""
-  commute_presence: ""
+  sensor_places:
+    - entity: binary_sensor.basement_water_leak_sensor_safety
+      place: basement
+    - entity: binary_sensor.water_meter_10550481_leak_sensor_2
+      place: water meter
+  door_sensors:
+    - binary_sensor.0x00158d008bbc7657_contact
+    - binary_sensor.0x00158d008bbd4dc2_contact
+    - binary_sensor.0x00158d008bbc729b_contact
+  garage_doors:
+    - cover.smart_garage_door_2305169042103561070348e1e9c6c3ce_garage
+  commute_sensor: sensor.waze_zeppelin_station
+  workday_sensor: binary_sensor.workday_sensor
+  commute_presence: person.steven
   morning_start: "05:30"
   morning_end: "09:30"
   evening_start: "16:30"
   evening_end: "22:30"
   day_shows: ambient
-  prep_buffer_min: 15
   aqi_alert_threshold: 125
   co_alert_ppm: 9
   radon_alert_pci_l: 4
   indoor_humidity_high: 60
+  indoor_temp_low: 55
   sensor_silent_hours: 6
-  max_alerts: 3
-  bird_max_age_hours: 12
-  rain_prob_threshold: 40
-  gas_therms_per_ft3: 0.01037
   ui_scale: 1
   language: ""
-  time_format: auto
-  nws_alerts: true
-  nws_user_agent: day-board-addon (set-your-contact@email.here)
 schema:
   weather_entity: str
   outdoor_weather_entity: str?
-  indoor_temp_entity: str?
-  indoor_humidity_entity: str?
   outdoor_temp_entity: str?
   outdoor_humidity_entity: str?
   outdoor_wind_entity: str?
+  nws_alerts: bool
+  nws_alert_entity: str?
+  nws_user_agent: str
+  indoor_temp_entity: str?
+  indoor_humidity_entity: str?
   outdoor_aqi_entity: str?
   indoor_aqi_entity: str?
+  radon_sensor: str?
   energy_today_entity: str?
   water_today_entity: str?
   gas_total_entity: str?
+  gas_therms_per_ft3: float?
   family_calendar: str
   bins_source: str?
-  nws_alert_entity: str?
   leak_sensors:
     - str
   co_sensors:
@@ -88,33 +94,29 @@ schema:
   sensor_places:
     - entity: str
       place: str
-  radon_sensor: str?
   door_sensors:
     - str
   garage_doors:
     - str
-  birdnet_sensor: str?
   commute_sensor: str?
   workday_sensor: str?
   commute_presence: str?
+  birdnet_sensor: str?
+  bird_max_age_hours: int(1,72)?
   morning_start: match(^\d{2}:\d{2}$)
   morning_end: match(^\d{2}:\d{2}$)
   evening_start: match(^\d{2}:\d{2}$)
   evening_end: match(^\d{2}:\d{2}$)
   day_shows: list(morning|evening|night|ambient)
-  prep_buffer_min: int(0,180)
+  prep_buffer_min: int(0,180)?
   aqi_alert_threshold: int(0,500)
   co_alert_ppm: int(0,1000)
   radon_alert_pci_l: float
   indoor_humidity_high: int(0,100)?
   indoor_temp_low: float?
   sensor_silent_hours: int(1,720)?
-  max_alerts: int(1,6)
-  bird_max_age_hours: int(1,72)
-  rain_prob_threshold: int(0,100)
-  gas_therms_per_ft3: float
+  max_alerts: int(1,6)?
+  rain_prob_threshold: int(0,100)?
   ui_scale: float(0.6,1.4)?
   language: str?
-  time_format: list(auto|12|24)
-  nws_alerts: bool
-  nws_user_agent: str
+  time_format: list(auto|12|24)?
