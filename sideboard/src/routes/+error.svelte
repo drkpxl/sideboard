@@ -27,9 +27,9 @@
 		justify-content: center;
 		gap: 3vh;
 		padding: 4vh 6vw;
-		background: #faf7f0;
-		color: #2b2723;
-		font-family: 'Jost', sans-serif;
+		background: #150d08;
+		color: #f1e7d3;
+		font-family: 'Besley', serif;
 		text-align: center;
 	}
 	.status {

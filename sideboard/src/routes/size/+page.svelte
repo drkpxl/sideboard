@@ -83,26 +83,32 @@
 		position: fixed;
 		z-index: 3;
 		pointer-events: none;
-		background: rgba(43, 39, 35, 0.88);
-		color: var(--walnut-text);
+		background: rgba(21, 13, 8, 0.92);
+		color: #f1e7d3;
+		border: 2px solid #d0b070;
 	}
-	/* Top corners, just under the rail, so the hero, the supporting values and the next line stay clear. */
+	/* The value sits in the bottom right corner, over the empty end of the long drawer, and the hint
+	   in the middle of the top rail, so the hero, the doors and the next line stay clear. */
 	.value {
-		left: 16px;
-		top: 96px;
-		padding: 4px 28px 10px;
-		border-radius: 10px;
-		font-family: 'Jost', sans-serif;
-		font-size: 112px;
+		right: 16px;
+		bottom: 16px;
+		padding: 2px 22px 8px;
+		border-radius: 6px;
+		font-family: 'Besley', serif;
+		font-size: 76px;
 		line-height: 1;
 	}
 	.hint {
-		right: 16px;
-		top: 96px;
-		padding: 8px 14px;
-		border-radius: 8px;
-		font-size: 20px;
+		left: 50%;
+		top: 6px;
+		transform: translateX(-50%);
+		padding: 4px 12px;
+		border-radius: 6px;
+		font-family: 'Archivo', sans-serif;
+		font-size: 15px;
+		font-weight: 600;
 		line-height: 1.25;
-		max-width: 24%;
+		text-align: center;
+		width: 360px;
 	}
 </style>

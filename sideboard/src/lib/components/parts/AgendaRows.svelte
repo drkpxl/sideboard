@@ -10,15 +10,11 @@
 
 <div class="rows">
 	{#each rows as r, i (i)}
-		<div class="agenda-row">
-			{#if r.allDay}
-				<div class="t num allday">{r.time}</div>
-			{:else}
-				<div class="t num">{r.time}</div>
-			{/if}
-			<div class="n">{r.name}</div>
+		<div class="ag">
+			<span class="t" class:allday={r.allDay}>{r.time}</span>
+			<span class="n">{r.name}</span>
 		</div>
 	{:else}
-		<div class="agenda-row"><div class="n dim">{empty}</div></div>
+		<div class="ag"><span class="n">{empty}</span></div>
 	{/each}
 </div>

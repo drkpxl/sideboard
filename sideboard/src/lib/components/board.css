@@ -1,687 +1,1280 @@
-/* Sideboard board stylesheet. Ported from the 1.x styles.css at 1920x1200 design pixels.
-   The alert band is not ported: v2 shows tiers instead. Motion is limited to the
-   screen crossfade, the emergency pulse and the hourly burn-in shift, all on
-   opacity or transform. */
+/* Sideboard board stylesheet: the Credenza design. Ported from notes/design/src/credenza.css.
+   All sizes are CSS pixels on the fixed 1280 by 800 stage. The only motion is the screen
+   crossfade, the emergency pulse and the hourly burn-in shift, all on opacity or transform. */
 
 @font-face {
-  font-family: 'Jost';
-  src: url('/fonts/jost-latin.woff2') format('woff2');
-  font-weight: 100 900;
-  font-display: swap;
+	font-family: 'Archivo';
+	src: url('/fonts/Archivo-latin.woff2') format('woff2');
+	font-weight: 100 900;
+	font-stretch: 62% 125%;
+	font-display: swap;
 }
 @font-face {
-  font-family: 'Work Sans';
-  src: url('/fonts/worksans-latin.woff2') format('woff2');
-  font-weight: 100 900;
-  font-display: swap;
+	font-family: 'Besley';
+	src: url('/fonts/Besley-latin.woff2') format('woff2');
+	font-weight: 400 900;
+	font-stretch: 75% 100%;
+	font-display: swap;
+}
+/* Besley has no arrow glyph: these four come from Archivo, through unicode-range. */
+@font-face {
+	font-family: 'Sideboard Arrows';
+	src: url('/fonts/arrows-archivo.woff2') format('woff2');
+	font-weight: 100 900;
+	unicode-range: U+2190-2193;
+	font-display: swap;
 }
 
-:root {
-  --ground: #FAF7F0;
-  --card: #FFFDF8;
-  --walnut: #543824;
-  --walnut-text: #EFE4D4;
-  --walnut-text-dim: #E2D5C2;
-  --ink: #2B2723;
-  --ink-mid: #6B5E4D;
-  --label: #8A7A66;
-  --caption: #9A8B76;
-  --teak: #B87F4A;
-  --teak-light: #C79A6B;
-  --olive: #40624F;
-  --olive-label: #A8C0AE;
-  --sage: #8FA9A0;
-  --alert: #C0561F;
-  --alert-text: #FBF3E9;
-  --night-bg: #191512;
-  --night-clock: #C3B49E;
-  --night-label: #6E6252;
-  --night-tertiary: #4E463C;
-  --night-warm: #B0703C;
-  --grain: repeating-linear-gradient(92deg, #543824 0 7px, #5E4029 7px 13px, #4E3421 13px 20px);
-  --radius: 7px;
-  --shadow: 0 2px 0 rgba(43, 39, 35, .10);
+* {
+	margin: 0;
+	padding: 0;
+	box-sizing: border-box;
+}
+html,
+body {
+	height: 100%;
+	overflow: hidden;
+	background: #150d08;
+}
+body:has(.board.night) {
+	background: #060403;
 }
 
-* { margin: 0; padding: 0; box-sizing: border-box; }
-html, body { height: 100%; background: var(--ground); overflow: hidden; }
-body:has(.board.night) { background: var(--night-bg); }
-body { font-family: 'Work Sans', sans-serif; }
-/* The board fills the viewport and carries the ground colour, night or day, by class. */
+/* The board fills the viewport and carries the margin colour. */
 .board {
-  position: fixed;
-  inset: 0;
-  overflow: hidden;
-  background: var(--ground);
-  /* A long press on a wall display must not select text or open the image menu. */
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
+	position: fixed;
+	inset: 0;
+	overflow: hidden;
+	/* A long press on a wall display must not select text or open the image menu. */
+	user-select: none;
+	-webkit-user-select: none;
+	-webkit-touch-callout: none;
+	-webkit-font-smoothing: antialiased;
+	text-rendering: geometricPrecision;
 }
-.board.night { background: var(--night-bg); }
-
-/* Fixed design stage. --fit is set by the client from the viewport; the default
-   is exact for the 1280 by 800 target, so the server paint never jumps. */
+.board i,
+.board small,
+.board b {
+	font-style: normal;
+}
+/* The fixed stage. --fit, --x and --y are set by the client from the viewport (see stage.svelte.ts): the
+   scale, and the offset in CSS pixels, both on whole device pixels. The defaults are exact for the
+   1280 by 800 target, so the server paint never jumps. */
 .stage {
-  position: absolute;
-  width: 1920px;
-  height: 1200px;
-  left: 50%;
-  top: 50%;
-  transform-origin: center center;
-  transform: translate(-50%, -50%) scale(var(--fit, 0.666667));
+	position: absolute;
+	left: 0;
+	top: 0;
+	width: 1280px;
+	height: 800px;
+	overflow: hidden;
+	transform-origin: 0 0;
+	transform: translate(var(--x, calc((100vw - 1280px) / 2)), var(--y, calc((100vh - 800px) / 2))) scale(var(--fit, 1));
 }
-
-/* Hourly burn-in shift: one step per hour, offsets in design pixels, a 4 hour cycle. */
+/* A seam line on the stage's own edge, only while the stage is scaled (the letterbox). The stage edge is
+   on a whole device pixel, but lengths are 32 bit floats and an edge pixel can still be a blend of the
+   margin and of whatever is at the edge. With the seam colour (the margin colour) there, no walnut grain
+   can leak into the margin. At the 1280 by 800 target (--fit 1) the width is 0 and the panels run to the
+   edge, as drawn. */
+.stage::after {
+	content: '';
+	position: absolute;
+	inset: 0;
+	pointer-events: none;
+	box-shadow: inset 0 0 0 min(2px, calc(abs(1 - var(--fit, 1)) * 100000px)) var(--seam);
+}
+/* Hourly burn-in shift: one step per hour, a 4 hour cycle. */
 .burn {
-  position: absolute;
-  inset: 0;
-  animation: burn-shift 14400s step-end infinite;
+	position: absolute;
+	inset: 0;
+	animation: burn-shift 14400s step-end infinite;
 }
 @keyframes burn-shift {
-  0% { transform: translate(0, 0); }
-  25% { transform: translate(3px, 1px); }
-  50% { transform: translate(0, 3px); }
-  75% { transform: translate(-3px, 1px); }
-  100% { transform: translate(0, 0); }
+	0% { transform: translate(0, 0); }
+	25% { transform: translate(2px, 1px); }
+	50% { transform: translate(0, 2px); }
+	75% { transform: translate(-2px, 1px); }
+	100% { transform: translate(0, 0); }
 }
-
-.screen {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  background: var(--ground);
-  opacity: 1;
+/* Crossfade: the incoming screen fades in over the outgoing one, which is removed once the
+   fade is done. At most two layers, one when settled. */
+.layer {
+	position: absolute;
+	inset: 0;
 }
-/* Crossfade: the incoming screen fades in over the outgoing one, which is
-   removed once the fade is done. At most two layers, one when settled. */
-.layer { position: absolute; inset: 0; }
-.layer.in { animation: screen-in .5s ease both; }
+.layer.in {
+	animation: screen-in 0.5s ease both;
+}
 @keyframes screen-in {
-  from { opacity: 0; }
-  to { opacity: 1; }
+	from { opacity: 0; }
+	to { opacity: 1; }
 }
 
-.num { font-family: 'Jost', sans-serif; }
+.board {
+	--walnut: #2e1e14;
+	--walnut-2: #322117;
+	--seam: #150d08;
+	--line: #46301f;
+	--cream: #f1e7d3;
+	--cream-2: #cbbea5;
+	--brass: #d0b070;
+	--enamel: #dd5a30;
+	--card: #f1e7d3;
+	--card-ink: #1e1611;
+	--card-ink-2: #5e5142;
+	--card-rule: #d3c6ac;
+	--holder: #dcbf7e #bd9d5e #a68850 #cbac6b;
+	--margin: #150d08;
+	--grain: repeating-linear-gradient(0deg, rgba(255, 222, 180, 0.022) 0 1px, rgba(255, 222, 180, 0) 1px 4px),
+		repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.09) 0 1px, rgba(0, 0, 0, 0) 1px 23px),
+		repeating-linear-gradient(0deg, rgba(255, 222, 180, 0) 0, rgba(255, 222, 180, 0.028) 23px, rgba(255, 222, 180, 0) 61px),
+		linear-gradient(90deg, rgba(255, 222, 180, 0.04), rgba(255, 222, 180, 0) 42%, rgba(0, 0, 0, 0.09));
+	background: var(--margin);
+	font-family: 'Besley', 'Sideboard Arrows', serif;
+	color: var(--cream);
 
-/* Slot that Act now takes over from a screen's hero block. */
-.hero-slot { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
-.hero-slot > * { flex: 1; min-height: 0; }
-/* Every screen gives the Act now hero a definite box, so the hero never invents a height.
-   Morning: exactly the box of the countdown block it replaces (979.5 by 393.8 design px at
-   1280 by 800, measured), so the agenda, the advice, the tiles and the footer stay where they
-   are. The width is the grid cell's. Night: full content width, 450 design px high. Evening
-   and ambient: the column and the body region (see .e-left and the ambient component). */
-.m-hero { height: 393.8px; }
+	&.night {
+		--walnut: #110b08;
+		--walnut-2: #130d09;
+		--seam: #060403;
+		--line: #1f150e;
+		--cream: #aa9c84;
+		--cream-2: #857963;
+		--brass: #857046;
+		--enamel: #b5482a;
+		--card: #1b130d;
+		--card-ink: #e8dcc4;
+		--card-ink-2: #a39680;
+		--card-rule: #3a2c1e;
+		--holder: #8f7646 #7a6540 #6b5837 #84703f;
+		--margin: #060403;
+		--grain: repeating-linear-gradient(0deg, rgba(255, 222, 180, 0.012) 0 1px, rgba(255, 222, 180, 0) 1px 4px),
+			repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.2) 0 1px, rgba(0, 0, 0, 0) 1px 19px),
+			linear-gradient(90deg, rgba(255, 222, 180, 0.02), rgba(255, 222, 180, 0) 42%, rgba(0, 0, 0, 0.12));
+	}
 
-/* ------------------------------------------------ rails */
+	.stage {
+		background: var(--seam);
+	}
+	.pg {
+		position: absolute;
+		inset: 0;
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+	}
+	.pn,
+	.head,
+	.act {
+		/* The ground is an image fill, not a background-color, on purpose. The stage is one composited layer
+		   (the burn-in animation makes it one). Chromium gives such a layer a background colour taken from
+		   the solid colour fills in it, and paints that colour one device pixel past the stage's edge when
+		   the stage is scaled by a fraction (the letterbox). Image fills are not candidates, so the layer
+		   keeps the stage's own seam colour, which is the margin colour. */
+		background-image: var(--grain), linear-gradient(var(--walnut), var(--walnut));
+		box-shadow: inset 0 1px 0 rgba(255, 232, 200, 0.045);
+		min-width: 0;
+		min-height: 0;
+	}
+	.lab {
+		font-family: 'Archivo', sans-serif;
+		font-size: 17px;
+		line-height: 1.1;
+		font-weight: 600;
+		letter-spacing: 0.16em;
+		text-transform: uppercase;
+		color: var(--brass);
+		white-space: nowrap;
+	}
 
-.rail {
-  flex: none;
-  background: var(--grain);
-  color: var(--walnut-text);
-  padding: 28px 65px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 28px;
-  font-weight: 500;
-  letter-spacing: .22em;
-  text-transform: uppercase;
-}
-.rail .right { opacity: .72; }
+	/* ---- top rail of the cabinet */
+	.head {
+		flex: none;
+		height: 64px;
+		padding: 0 56px;
+		display: flex;
+		justify-content: space-between;
+		align-items: center;
+		font-family: 'Archivo', sans-serif;
+		font-size: 17px;
+		font-weight: 600;
+		letter-spacing: 0.16em;
+		color: var(--brass);
+		white-space: nowrap;
+	}
+	.parts {
+		display: flex;
+		align-items: baseline;
+		gap: 30px;
+	}
+	.parts b {
+		font-family: 'Besley', serif;
+		font-size: 27px;
+		font-weight: 500;
+		letter-spacing: 0.01em;
+		color: var(--cream);
+	}
 
-/* Morning is the dense screen: every extra band row has to be paid for below
-   it, or the stat tiles clip. Shrinking the countdown clock frees the most
-   height for the least legibility cost, so it takes the biggest cut. */
-.screen.compact-2 .m-body { padding: 30px 65px; gap: 24px 57px; }
-.screen.compact-2 .m-countdown .clock { font-size: 186px; }
-.screen.compact-2 .m-advice .text { font-size: 46px; }
-.screen.compact-2 .tile .v { font-size: 52px; }
-.screen.compact-2 .m-commute { font-size: 28px; }
+	/* ---- Act now: a cream card in a brass holder. The one light surface on the board. */
+	.act {
+		flex: none;
+		padding: 22px 56px 26px;
+		--ch: 30;
+		--p: 104px;
+		--k: 0.43;
+		--f: 64px;
+	}
+	.card {
+		background: var(--card);
+		border: 6px solid;
+		border-color: var(--holder);
+		border-radius: 4px;
+		box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.4), 0 4px 0 rgba(0, 0, 0, 0.35);
+		padding: 20px 40px 24px;
+		color: var(--card-ink);
+		font-weight: 600;
+		font-stretch: 78%;
+		letter-spacing: -0.008em;
+		line-height: 1.06;
+		/* One line when it fits, never under 64 px (capitals 48 px). Longer lines wrap. */
+		/* uiScale multiplies the preferred size --p. The 64 px floor holds at every scale: below it the
+		   capitals would be under 48 px. */
+		font-size: clamp(var(--f), calc(1076px / (var(--ch) * var(--k))), calc(var(--p) * var(--ui-scale, 1)));
+	}
+	.card .ln {
+		padding: 7px 0 9px;
+		text-wrap: balance;
+		overflow-wrap: anywhere;
+	}
+	.card .ln + .ln {
+		border-top: 2px solid var(--card-rule);
+	}
+	.card .ln.more {
+		font-size: 38px;
+		font-weight: 500;
+		font-stretch: 100%;
+		letter-spacing: 0;
+		color: var(--card-ink-2);
+		padding: 12px 0 2px;
+	}
+	.act.long,
+	.act.xlong {
+		--k: 0.41;
+	}
+	.act.long .card,
+	.act.xlong .card {
+		font-stretch: 75%;
+	}
+	.act.rows-2 {
+		--p: 92px;
+	}
+	.act.rows-3 {
+		--p: 80px;
+	}
+	.act.rows-4 {
+		--p: 74px;
+	}
+	.act.rows-5,
+	.act.rows-6,
+	.act.rows-7,
+	.act.rows-8 {
+		--p: 64px;
+	}
+	/* Not in the design: five rows or more (max_alerts above 3). Short lines stay at 64 px. A long line may
+	   step down to --f instead of wrapping at 64 px, so that the card never grows past the stage. */
+	.act.rows-5 {
+		--f: 56px;
+	}
+	.act.rows-6 {
+		--f: 50px;
+	}
+	.act.rows-7 {
+		--f: 46px;
+	}
+	.act.rows-8 {
+		--f: 42px;
+	}
+	&.night .card {
+		box-shadow: none;
+		border-width: 3px;
+		padding: 23px 43px 27px;
+	}
+	&.is-offline .body {
+		opacity: 0.42;
+	}
 
-.screen.compact-3 .m-body { padding: 22px 65px; gap: 18px 57px; }
-.screen.compact-3 .m-countdown .clock { font-size: 150px; }
-.screen.compact-3 .m-advice .text { font-size: 40px; }
-.screen.compact-3 .tile { padding: 22px 28px; gap: 8px; }
-.screen.compact-3 .tile .v { font-size: 46px; }
-.screen.compact-3 .m-commute { font-size: 26px; }
-/* Three live alerts outrank the bird and the bins line. */
-.screen.compact-3 .m-footer { display: none; }
+	/* The body is a size container: what is left under the card decides how much of the
+	   screen is drawn. CSS only, nothing is measured in script. */
+	.body {
+		flex: 1;
+		min-height: 0;
+		container: body / size;
+	}
+	.g {
+		height: 100%;
+		display: grid;
+		gap: 2px;
+	}
+	.pn:nth-child(even) {
+		background-image: var(--grain), linear-gradient(var(--walnut-2), var(--walnut-2));
+	}
 
-.screen.compact-4 .m-body { padding: 16px 65px; gap: 14px 57px; }
-.screen.compact-4 .m-countdown .clock { font-size: 124px; }
-.screen.compact-4 .m-advice .text { font-size: 35px; }
-.screen.compact-4 .tile { padding: 16px 24px; gap: 6px; }
-.screen.compact-4 .tile .v { font-size: 40px; }
-.screen.compact-4 .m-commute { font-size: 24px; }
-.screen.compact-4 .m-footer { display: none; }
+	/* ---- bars */
+	.bars {
+		display: flex;
+		align-items: flex-end;
+		gap: 3px;
+		height: 44px;
+	}
+	.bars i {
+		flex: 1;
+		background: var(--brass);
+	}
+	.bars.water i {
+		background: var(--cream-2);
+	}
+	.bars i:last-child {
+		background: var(--cream);
+	}
+	.axis {
+		display: flex;
+		justify-content: space-between;
+		margin-top: 7px;
+		font-family: 'Archivo', sans-serif;
+		font-size: 14px;
+		font-weight: 600;
+		letter-spacing: 0.14em;
+		color: var(--brass);
+		white-space: nowrap;
+	}
 
-/* Evening carries two cards plus two charts in its right column, so it needs
-   the same treatment, it had none before, and overflowed even a one-row band. */
-.screen.compact .e-body { padding: 40px 65px; gap: 44px; }
-.screen.compact .e-left .rows { margin-top: 32px; gap: 22px; }
-.screen.compact .e-left .agenda-row .t { font-size: 52px; }
-.screen.compact .e-left .agenda-row .n { font-size: 55px; }
-.screen.compact .e-prep { font-size: 48px; padding: 27px 33px; }
-.screen.compact .e-card { padding: 27px 36px; gap: 12px; }
-.screen.compact .e-card .big { font-size: 66px; }
-.screen.compact .e-right { gap: 22px; }
-.screen.compact .e-usage { padding: 27px 36px; gap: 22px; }
-.screen.compact .e-usage .bars { height: 46px; }
+	/* ---- agenda rows */
+	.ag {
+		display: flex;
+		align-items: baseline;
+		border-top: 2px solid var(--line);
+		line-height: 1;
+		white-space: nowrap;
+	}
+	.ag .t {
+		flex: none;
+		font-weight: 500;
+		font-variant-numeric: tabular-nums;
+	}
+	.ag .t.allday {
+		font-family: 'Archivo', sans-serif;
+		font-weight: 600;
+		letter-spacing: 0.14em;
+		color: var(--brass);
+	}
+	.ag .n {
+		font-weight: 400;
+		font-stretch: 88%;
+		min-width: 0;
+		color: var(--cream-2);
+	}
 
-.screen.compact-2 .e-body { padding: 30px 65px; gap: 40px; }
-.screen.compact-2 .e-left .rows { margin-top: 24px; gap: 18px; }
-.screen.compact-2 .e-prep { font-size: 42px; padding: 23px 30px; }
-.screen.compact-2 .e-card .big { font-size: 58px; }
-.screen.compact-2 .e-usage .bars { height: 40px; }
+	/* ================================================= ambient */
+	.amb {
+		grid-template-columns: 798px minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr) 140px;
+	}
+	/* Second door: the inside temperature leads, wind and humidity share the foot. */
+	.amb .side {
+		display: flex;
+		flex-direction: column;
+		justify-content: space-between;
+		padding: 34px 40px 34px 44px;
+		white-space: nowrap;
+	}
+	.amb .side .v {
+		font-weight: 500;
+		line-height: 1;
+		letter-spacing: -0.015em;
+	}
+	.amb .side .inside .v {
+		font-size: 64px;
+		margin-top: 30px;
+	}
+	.amb .side .pairrow {
+		display: flex;
+		gap: 48px;
+		border-top: 2px solid var(--line);
+		padding-top: 26px;
+	}
+	.amb .side .m .v {
+		margin-top: 14px;
+		font-size: 60px;
+	}
+	.amb .door {
+		display: flex;
+		flex-direction: column;
+		padding: 34px 40px 34px 56px;
+	}
+	/* uiScale (0.6 to 1.4) applies to the hero. The size is the design's 452 px times the scale, held to the
+	   width of the left door (480 px fits the widest three characters, 364 px the widest four) and to the
+	   height the door has left under the label and above the condition (the quiet layout: 100cqh is the
+	   body, 142 px of it is the long drawer and a seam). At 1.0 nothing is held: 452 and 364 are the design. */
+	.amb .hero {
+		font-size: min(calc(452px * var(--ui-scale, 1)), 480px, calc((100cqh - 317px) / 0.8));
+		line-height: 0.8;
+		font-weight: 500;
+		letter-spacing: -0.025em;
+		margin: 18px 0 0 -16px;
+		white-space: nowrap;
+	}
+	/* AmbientPaint.tempSize is 'wide' for four characters or more ("104°", "-12°"). */
+	.amb .hero.wide {
+		font-size: min(calc(364px * var(--ui-scale, 1)), 364px, calc((100cqh - 317px) / 0.8));
+		margin-top: 40px;
+	}
+	.amb .cond {
+		margin-top: auto;
+		font-size: 50px;
+		line-height: 1.1;
+		font-weight: 400;
+		color: var(--cream-2);
+		white-space: nowrap;
+	}
+	.amb .next {
+		grid-column: 1 / -1;
+		padding: 0 56px;
+		display: flex;
+		align-items: baseline;
+		gap: 28px;
+		white-space: nowrap;
+	}
+	.amb .next {
+		padding-top: 44px;
+	}
+	.amb .next .t {
+		font-size: 52px;
+		line-height: 1;
+		font-weight: 500;
+	}
 
-.screen.compact-3 .e-body { padding: 22px 65px; gap: 36px; }
-.screen.compact-3 .e-left .rows { margin-top: 18px; gap: 14px; }
-.screen.compact-3 .e-left .agenda-row .t { font-size: 44px; }
-.screen.compact-3 .e-left .agenda-row .n { font-size: 46px; }
-.screen.compact-3 .e-prep { font-size: 36px; padding: 20px 26px; }
-.screen.compact-3 .e-card { padding: 20px 28px; gap: 8px; }
-.screen.compact-3 .e-card .big { font-size: 50px; }
-.screen.compact-3 .e-right { gap: 16px; }
-.screen.compact-3 .e-usage { padding: 20px 28px; gap: 16px; }
-.screen.compact-3 .e-usage .bars { height: 34px; }
+	/* ================================================= morning */
+	.mor {
+		grid-template-columns: 758px minmax(0, 1fr) minmax(0, 1fr);
+		grid-template-rows: 262px minmax(0, 1fr) minmax(0, 1fr) 72px;
+	}
+	.mor .stats {
+		display: contents;
+	}
+	.mor .dep {
+		grid-row: 1 / 3;
+		padding: 34px 40px 0 56px;
+	}
+	.dep .clock {
+		font-size: 296px;
+		line-height: 0.8;
+		font-weight: 500;
+		font-stretch: 88%;
+		letter-spacing: -0.02em;
+		margin: 18px 0 0 -10px;
+		white-space: nowrap;
+	}
+	.dep .who {
+		margin-top: 22px;
+		display: flex;
+		flex-direction: column;
+		white-space: nowrap;
+	}
+	.dep .in {
+		font-size: 62px;
+		line-height: 1.05;
+		font-weight: 600;
+		letter-spacing: -0.01em;
+	}
+	.dep .name {
+		margin-top: 4px;
+		font-size: 44px;
+		line-height: 1.15;
+		font-weight: 400;
+		color: var(--cream-2);
+	}
+	.mor .advice {
+		grid-column: 1;
+		grid-row: 3;
+		padding: 26px 40px 0 56px;
+	}
+	.advice p,
+	.prep p {
+		font-size: 34px;
+		line-height: 1.25;
+		font-weight: 400;
+	}
+	.advice .lab,
+	.prep .lab {
+		margin-bottom: 10px;
+	}
+	.mor .agenda {
+		grid-column: 2 / 4;
+		grid-row: 1;
+		padding: 30px 56px 0 44px;
+	}
+	.mor .agenda .rows {
+		margin-top: 12px;
+	}
+	.mor .ag {
+		height: 50px;
+		padding-top: 12px;
+		font-size: 28px;
+	}
+	.mor .ag .t {
+		width: 112px;
+	}
+	.mor .ag .t.allday {
+		font-size: 13px;
+		letter-spacing: 0.08em;
+	}
+	.st {
+		padding: 24px 20px 0 44px;
+	}
+	.st:nth-child(even) {
+		padding-left: 32px;
+	}
+	.st .lab {
+		font-size: 15px;
+		letter-spacing: 0.14em;
+	}
+	.st.alerting .lab::before,
+	.wx.alerting .lab::before {
+		content: '';
+		display: inline-block;
+		width: 11px;
+		height: 11px;
+		margin-right: 9px;
+		border-radius: 50%;
+		background: var(--enamel);
+	}
+	.st .pair {
+		display: flex;
+		gap: 26px;
+		margin-top: 18px;
+	}
+	.st .p {
+		display: flex;
+		flex-direction: column;
+		gap: 8px;
+		white-space: nowrap;
+	}
+	.st .p b {
+		font-size: 50px;
+		line-height: 1;
+		font-weight: 500;
+	}
+	.st .p small {
+		font-family: 'Archivo', sans-serif;
+		font-size: 14px;
+		font-weight: 600;
+		letter-spacing: 0.14em;
+		text-transform: uppercase;
+		color: var(--brass);
+	}
+	.st .dim b {
+		color: var(--cream-2);
+		font-weight: 400;
+	}
+	.st.pw .pwrow {
+		display: flex;
+		align-items: flex-end;
+		gap: 14px;
+		margin-top: 18px;
+		padding-right: 36px;
+	}
+	.st.pw .p {
+		flex-direction: row;
+		align-items: baseline;
+		gap: 6px;
+	}
+	.st.pw .p small {
+		text-transform: none;
+		letter-spacing: 0.02em;
+		font-size: 16px;
+	}
+	.st.pw .bars {
+		flex: 1;
+		height: 46px;
+	}
+	.st.pw .axis {
+		padding-right: 36px;
+	}
+	.mor .foot {
+		grid-column: 1 / -1;
+		padding: 0 56px;
+		display: flex;
+		align-items: center;
+		gap: 16px;
+		font-size: 28px;
+		font-weight: 400;
+		white-space: nowrap;
+	}
+	.foot .sq {
+		width: 12px;
+		height: 12px;
+		background: var(--brass);
+	}
 
-.screen.compact-4 .e-body { padding: 16px 65px; gap: 32px; }
-.screen.compact-4 .e-left .rows { margin-top: 14px; gap: 11px; }
-.screen.compact-4 .e-left .agenda-row .t { font-size: 38px; }
-.screen.compact-4 .e-left .agenda-row .n { font-size: 40px; }
-.screen.compact-4 .e-prep { font-size: 31px; padding: 17px 22px; }
-.screen.compact-4 .e-card { padding: 16px 24px; gap: 6px; }
-.screen.compact-4 .e-card .big { font-size: 43px; }
-.screen.compact-4 .e-right { gap: 13px; }
-.screen.compact-4 .e-usage { padding: 16px 24px; gap: 13px; }
-.screen.compact-4 .e-usage .bars { height: 28px; }
-/* ------------------------------------------------ morning */
+	/* ================================================= evening */
+	.eve {
+		grid-template-columns: 758px minmax(0, 1fr);
+		grid-template-rows: 180px 200px 104px minmax(0, 1fr);
+	}
+	.eve .agenda {
+		grid-column: 1;
+		grid-row: 1 / 4;
+		padding: 34px 40px 0 56px;
+	}
+	.eve .agenda .rows {
+		margin-top: 16px;
+	}
+	.eve .ag {
+		height: 92px;
+		padding-top: 22px;
+		font-size: 50px;
+	}
+	.eve .ag .t {
+		width: 172px;
+	}
+	.eve .ag .t.allday {
+		font-size: 18px;
+		transform: translateY(-11px);
+	}
+	.eve .prep {
+		grid-column: 1;
+		grid-row: 4;
+		padding: 28px 40px 0 56px;
+	}
+	.wx {
+		grid-column: 2;
+		padding: 26px 56px 0 44px;
+	}
+	.wx .big {
+		margin-top: 12px;
+		font-size: 52px;
+		line-height: 1.1;
+		font-weight: 500;
+		letter-spacing: -0.01em;
+	}
+	.wx .big.long {
+		font-size: 36px;
+		margin-top: 16px;
+	}
+	.wx .big.xlong {
+		font-size: 30px;
+	}
+	.wx .big.num {
+		font-size: 86px;
+		line-height: 1;
+		white-space: nowrap;
+	}
+	.wx .sub {
+		margin-top: 8px;
+		font-family: 'Archivo', sans-serif;
+		font-size: 21px;
+		line-height: 1.2;
+		font-weight: 500;
+		letter-spacing: 0.02em;
+		color: var(--cream-2);
+	}
+	.eve .usage {
+		grid-column: 2;
+		grid-row: 3 / 5;
+		padding: 24px 56px 0 44px;
+	}
+	.usage .u + .u {
+		margin-top: 18px;
+	}
+	.usage .uh {
+		display: flex;
+		justify-content: space-between;
+		align-items: baseline;
+		white-space: nowrap;
+	}
+	.usage .tot b {
+		font-size: 34px;
+		line-height: 1;
+		font-weight: 500;
+	}
+	.usage .tot small {
+		font-family: 'Archivo', sans-serif;
+		font-size: 16px;
+		font-weight: 500;
+		margin-left: 6px;
+		color: var(--cream-2);
+	}
+	.usage .bars {
+		margin-top: 8px;
+	}
+	.usage .gas {
+		border-top: 2px solid var(--line);
+		padding-top: 12px;
+		margin-top: 12px;
+	}
 
-.m-body {
-  flex: 1;
-  display: grid;
-  grid-template-columns: 1.3fr 1fr;
-  grid-template-rows: auto 1fr;
-  gap: 30px 57px;
-  padding: 52px 65px;
-  min-height: 0;
-}
-.m-body > * { min-width: 0; min-height: 0; }
-.screen.compact .m-body { padding: 39px 65px; }
+	/* ================================================= night */
+	.nig {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr) 150px;
+	}
+	.nig .door {
+		padding: 60px 56px 0;
+	}
+	/* One long drawer: three lines of status, each as wide as it needs. */
+	.nig .strip {
+		display: flex;
+		align-items: flex-start;
+		gap: 72px;
+		padding: 38px 56px 0;
+	}
+	.nig .strip .c.caps {
+		margin-left: auto;
+		max-width: 340px;
+		text-align: right;
+	}
+	.nig .temps {
+		font-family: 'Archivo', sans-serif;
+		font-size: 22px;
+		line-height: 1.1;
+		font-weight: 600;
+		letter-spacing: 0.16em;
+		color: var(--cream-2);
+		white-space: nowrap;
+	}
+	.nig .clock {
+		font-size: 440px;
+		line-height: 0.8;
+		font-weight: 400;
+		letter-spacing: -0.02em;
+		margin: 52px 0 0 -14px;
+		white-space: nowrap;
+	}
+	.nig .c {
+		font-size: 28px;
+		line-height: 1.25;
+		font-weight: 400;
+		color: var(--cream-2);
+	}
+	.nig .c.caps {
+		font-family: 'Archivo', sans-serif;
+		font-size: 19px;
+		line-height: 1.5;
+		font-weight: 600;
+		letter-spacing: 0.14em;
+	}
+	.nig .c.open {
+		color: var(--card-ink);
+	}
+	.nig .pin {
+		display: inline-block;
+		width: 14px;
+		height: 14px;
+		margin-right: 12px;
+		border-radius: 50%;
+		background: var(--enamel);
+	}
 
-.sec-label {
-  font-size: 24px;
-  font-weight: 600;
-  letter-spacing: .18em;
-  text-transform: uppercase;
-  color: var(--label);
+	/* ============ Acting: the card has taken height, the body is under 700 px. ============ */
+	@container body (max-height: 700px) {
+		/* ambient, the same cabinet with smaller figures */
+		.amb {
+			grid-template-rows: minmax(0, 1fr) 92px;
+		}
+		.amb .side {
+			padding: 22px 40px 20px 44px;
+		}
+		.amb .side .inside .v {
+			font-size: 46px;
+			margin-top: 28px;
+		}
+		.amb .side .pairrow {
+			padding-top: 14px;
+		}
+		.amb .side .m .v {
+			margin-top: 8px;
+			font-size: min(46px, calc((100cqh - 240px) * 0.5));
+		}
+		.amb .door {
+			padding: 22px 40px 20px 56px;
+		}
+		.amb .hero {
+			font-size: min(calc(236px * var(--ui-scale, 1)), calc((100cqh - 244px) * 1.2));
+			margin: 12px 0 0 -8px;
+		}
+		.amb .hero.wide {
+			font-size: min(calc(200px * var(--ui-scale, 1)), calc((100cqh - 244px) * 1.05));
+			margin-top: 12px;
+		}
+		.amb .cond {
+			font-size: 38px;
+		}
+		.amb .next {
+			padding-top: 26px;
+		}
+		.amb .next .t {
+			font-size: 42px;
+		}
+
+		/* morning: departure and agenda side by side, then the note, then one row of readings */
+		.mor {
+			grid-template-columns: repeat(4, minmax(0, 1fr));
+			grid-template-rows: minmax(0, 1fr) 120px 112px;
+		}
+		.mor .dep {
+			grid-area: 1 / 1 / 2 / 3;
+			padding: 20px 20px 0 56px;
+		}
+		.mor .dep .line {
+			display: flex;
+			align-items: flex-end;
+			gap: 24px;
+			margin-top: 16px;
+		}
+		.mor .dep .clock {
+			font-size: min(132px, calc((100cqh - 64px) * 1.1));
+			margin: 0 0 0 -4px;
+		}
+		.mor .dep .who {
+			margin: 0 0 -4px;
+		}
+		.mor .dep .in {
+			font-size: 44px;
+		}
+		.mor .dep .name {
+			font-size: 30px;
+			margin: 0;
+		}
+		.mor .agenda {
+			grid-area: 1 / 3 / 2 / 5;
+			padding: 18px 56px 0 40px;
+		}
+		.mor .agenda .rows {
+			margin-top: 8px;
+		}
+		.mor .ag {
+			height: 36px;
+			padding-top: 7px;
+			font-size: 23px;
+		}
+		.mor .ag .t {
+			width: 108px;
+		}
+		.mor .ag .t.allday {
+			font-size: 13px;
+			letter-spacing: 0.06em;
+		}
+		.mor .advice {
+			grid-area: 2 / 1 / 3 / 3;
+			padding: 14px 20px 0 56px;
+		}
+		.mor .advice .lab {
+			margin-bottom: 6px;
+		}
+		.mor .advice p {
+			font-size: 24px;
+		}
+		.mor .foot {
+			grid-area: 2 / 3 / 3 / 5;
+			padding: 0 56px 0 40px;
+			font-size: 26px;
+		}
+		.mor .st {
+			padding: 14px 12px 0 40px;
+		}
+		.mor .st:first-child {
+			padding-left: 56px;
+		}
+		.mor .st .pair,
+		.mor .st.pw .pwrow {
+			margin-top: 9px;
+			gap: 18px;
+		}
+		.mor .st .p {
+			gap: 5px;
+		}
+		.mor .st .p b {
+			font-size: 34px;
+		}
+		.mor .st .p small {
+			font-size: 13px;
+		}
+		.mor .st.pw .bars {
+			height: 30px;
+		}
+		.mor .st.pw .axis {
+			display: none;
+		}
+
+		/* evening */
+		.eve {
+			grid-template-rows: 118px 134px 40px minmax(0, 1fr);
+		}
+		.eve .agenda {
+			padding-top: 22px;
+		}
+		.eve .agenda .rows {
+			margin-top: 10px;
+		}
+		.eve .ag {
+			height: 60px;
+			padding-top: 13px;
+			font-size: 36px;
+		}
+		.eve .ag .t {
+			width: 132px;
+		}
+		.eve .ag .t.allday {
+			font-size: 15px;
+			transform: translateY(-7px);
+		}
+		.eve .prep {
+			padding-top: 18px;
+		}
+		.eve .prep p {
+			font-size: 27px;
+		}
+		.eve .wx {
+			padding-top: 18px;
+		}
+		.eve .wx .big {
+			margin-top: 8px;
+			font-size: 38px;
+		}
+		.eve .wx .big.long {
+			font-size: 32px;
+		}
+		.eve .wx .big.num {
+			font-size: 58px;
+		}
+		.eve .wx .sub {
+			margin-top: 4px;
+			font-size: 19px;
+		}
+		.eve .usage {
+			padding-top: 16px;
+		}
+		.eve .usage .bars,
+		.eve .usage .axis {
+			display: none;
+		}
+		.eve .usage .u + .u,
+		.eve .usage .gas {
+			margin-top: 9px;
+			padding-top: 9px;
+			border-top: 2px solid var(--line);
+		}
+		.eve .usage .tot b {
+			font-size: 28px;
+		}
+
+		/* night: the clock steps down beside the temperatures */
+		.nig {
+			grid-template-rows: minmax(0, 1fr) 132px;
+		}
+		.nig .strip {
+			padding-top: 30px;
+		}
+		.nig .door {
+			padding: 0 56px 36px;
+			display: flex;
+			flex-direction: row-reverse;
+			justify-content: flex-end;
+			align-items: flex-end;
+			gap: 40px;
+		}
+		.nig .clock {
+			font-size: min(230px, calc((100cqh - 190px) * 1.15));
+			margin: 0 0 0 -8px;
+		}
+		.nig .temps {
+			margin-bottom: 6px;
+		}
+	}
+
+	/* Under 460: the evening keeps the agenda and the two weather drawers. */
+	@container body (max-height: 459px) {
+		.eve {
+			grid-template-rows: minmax(0, 1fr) minmax(0, 1fr);
+		}
+		.eve .agenda {
+			grid-row: 1 / 3;
+			padding-top: 16px;
+		}
+		.eve .prep,
+		.eve .usage {
+			display: none;
+		}
+		.eve .ag {
+			height: min(60px, calc((100cqh - 56px) / 4));
+			padding-top: min(13px, calc((100cqh - 56px) / 4 * 0.2));
+			font-size: min(36px, calc((100cqh - 56px) / 4 * 0.58));
+		}
+		.eve .ag .t {
+			width: max(112px, 4.3em);
+		}
+		.eve .ag .t.allday {
+			font-size: max(13px, 0.36em);
+			letter-spacing: 0.06em;
+			transform: translateY(-0.2em);
+		}
+		.eve .wx {
+			padding-top: 14px;
+		}
+		.eve .wx .big {
+			margin-top: 6px;
+			font-size: min(38px, 11cqh);
+		}
+		.eve .wx .big.long {
+			font-size: min(32px, 10cqh);
+		}
+		.eve .wx .big.num {
+			font-size: min(58px, 15cqh);
+		}
+	}
+
+	/* Under 420: morning drops the readings. */
+	@container body (max-height: 419px) {
+		.mor {
+			grid-template-rows: minmax(0, 1fr) 120px;
+		}
+		.mor .stats {
+			display: none;
+		}
+	}
+
+	/* Under 400: ambient becomes one row. */
+	@container body (max-height: 399px) {
+		.amb {
+			grid-template-columns: 1.9fr 3.25fr;
+			grid-template-rows: minmax(0, 1fr) 86px;
+		}
+		.amb .side {
+			flex-direction: row;
+			align-items: center;
+			justify-content: flex-start;
+			gap: 56px;
+			padding: 0 40px 0 44px;
+		}
+		.amb .side .inside .v {
+			margin: 0;
+			font-size: min(44px, calc((100cqh - 78px) * 0.3));
+		}
+		.amb .side .pairrow {
+			order: -1;
+			border: 0;
+			padding: 0;
+			gap: 56px;
+		}
+		.amb .side .m .v {
+			margin-top: 8px;
+			font-size: min(44px, calc((100cqh - 78px) * 0.3));
+		}
+		.amb .door {
+			grid-row: auto;
+			flex-direction: row;
+			align-items: center;
+			gap: 20px;
+			padding: 0 16px 0 56px;
+		}
+		.amb .door .lab {
+			display: none;
+		}
+		.amb .hero {
+			font-size: min(calc(124px * min(var(--ui-scale, 1), 1)), calc((100cqh - 78px) * 0.62));
+			margin: 0 0 0 -4px;
+		}
+		.amb .hero.wide {
+			font-size: min(calc(100px * min(var(--ui-scale, 1), 1)), calc((100cqh - 78px) * 0.5));
+			margin: 0 0 0 -4px;
+		}
+		.amb .cond {
+			margin: 0;
+			font-size: 28px;
+			white-space: normal;
+		}
+		.amb .next {
+			padding-top: 20px;
+		}
+		.amb .next .t {
+			font-size: 38px;
+		}
+	}
+
+	/* Under 300: morning keeps the departure and the agenda, night shrinks its clock. */
+	@container body (max-height: 299px) {
+		.mor {
+			grid-template-rows: minmax(0, 1fr);
+		}
+		.mor .advice,
+		.mor .foot {
+			display: none;
+		}
+		.eve .wx .sub {
+			display: none;
+		}
+		.nig {
+			grid-template-rows: minmax(0, 1fr) 96px;
+		}
+		.nig .strip {
+			padding-top: 18px;
+		}
+		.nig .door {
+			padding-bottom: 16px;
+		}
+		.nig .clock {
+			font-size: min(120px, calc((100cqh - 130px) * 1.15));
+		}
+		.nig .c {
+			font-size: 22px;
+		}
+	}
+
+	/* Under 190: one line survives. Ambient: the next event. Morning: the departure. */
+	@container body (max-height: 189px) {
+		.amb {
+			grid-template-columns: minmax(0, 1fr);
+			grid-template-rows: minmax(0, 1fr);
+		}
+		.amb .door,
+		.amb .side {
+			display: none;
+		}
+		.mor .agenda {
+			display: none;
+		}
+		.mor .dep {
+			grid-column: 1 / -1;
+			padding-top: 12px;
+		}
+		.mor .dep .lab {
+			display: none;
+		}
+		.mor .dep .line {
+			margin-top: 0;
+		}
+	}
+
+	/* ================================================= emergency: an enamel sign */
+	.emergency {
+		position: absolute;
+		inset: 0;
+		z-index: 10;
+		overflow: hidden;
+		background: #9a1a12;
+		color: #f6eedc;
+	}
+	.emergency .pulse {
+		position: absolute;
+		inset: 0;
+		background: #4e0c07;
+		opacity: 0;
+		animation: cre-pulse 2s ease-in-out infinite;
+	}
+	.emergency .rim {
+		position: absolute;
+		inset: 18px;
+		border: 5px solid #f6eedc;
+		border-radius: 6px;
+	}
+	.emergency .box {
+		position: absolute;
+		left: 50%;
+		top: 50%;
+		width: 1280px;
+		height: 800px;
+		transform: translate(-50%, -50%) scale(var(--fit, 1));
+		padding: 64px 88px;
+		display: flex;
+		flex-direction: column;
+		justify-content: center;
+	}
+	/* Sizes come from the classes the server already sends (rows-N, long, xlong). Lines may wrap. */
+	.emergency .lines {
+		font-weight: 700;
+		font-stretch: 75%;
+		letter-spacing: -0.01em;
+		line-height: 1.04;
+		font-size: 136px;
+	}
+	.emergency .ln {
+		padding: 18px 0 22px;
+		text-wrap: balance;
+		overflow-wrap: anywhere;
+	}
+	.emergency .ln + .ln {
+		border-top: 4px solid rgba(246, 238, 220, 0.5);
+	}
+	.emergency.rows-1.long .lines,
+	.emergency.rows-1.xlong .lines {
+		font-size: 108px;
+	}
+	.emergency.rows-2 .lines {
+		font-size: 98px;
+	}
+	.emergency.rows-2.long .lines,
+	.emergency.rows-2.xlong .lines {
+		font-size: 84px;
+	}
+	.emergency.rows-3 .lines {
+		font-size: 92px;
+	}
+	.emergency.rows-3.long .lines,
+	.emergency.rows-3.xlong .lines {
+		font-size: 72px;
+	}
+	.emergency.rows-4 .lines {
+		font-size: 76px;
+	}
+	.emergency.rows-4.long .lines,
+	.emergency.rows-4.xlong .lines {
+		font-size: 64px;
+	}
+	/* Five lines and more are not in the design: the same steps, tighter rows, so that all fit. */
+	.emergency.rows-5 .lines,
+	.emergency.rows-6 .lines,
+	.emergency.rows-7 .lines,
+	.emergency.rows-8 .lines {
+		font-size: 60px;
+	}
+	.emergency.rows-5 .ln,
+	.emergency.rows-6 .ln,
+	.emergency.rows-7 .ln,
+	.emergency.rows-8 .ln {
+		padding: 6px 0 8px;
+	}
+	.emergency.rows-6 .lines {
+		font-size: 52px;
+	}
+	.emergency.rows-7 .lines {
+		font-size: 46px;
+	}
+	.emergency.rows-8 .lines {
+		font-size: 42px;
+	}
+	.emergency.rows-5.long .lines,
+	.emergency.rows-5.xlong .lines {
+		font-size: 52px;
+	}
+	.emergency.rows-6.long .lines,
+	.emergency.rows-6.xlong .lines {
+		font-size: 46px;
+	}
+	.emergency.rows-7.long .lines,
+	.emergency.rows-7.xlong .lines {
+		font-size: 42px;
+	}
+	.emergency.rows-8.long .lines,
+	.emergency.rows-8.xlong .lines {
+		font-size: 38px;
+	}
 }
 
-.m-countdown .clock {
-  font-family: 'Jost', sans-serif;
-  font-size: 270px;
-  font-weight: 400;
-  line-height: .84;
-  letter-spacing: -.03em;
-  color: var(--ink);
-  margin-top: 22px;
+@keyframes cre-pulse {
+	0%,
+	100% {
+		opacity: 0;
+	}
+	50% {
+		opacity: 0.8;
+	}
 }
-.screen.compact .m-countdown .clock { font-size: 218px; }
-.m-countdown .sub {
-  display: flex;
-  align-items: baseline;
-  gap: 26px;
-  margin-top: 26px;
-  min-width: 0;
-}
-.m-countdown .who {
-  min-width: 0;
-  font-family: 'Jost', sans-serif;
-  font-size: 63px;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.m-countdown .in {
-  font-family: 'Jost', sans-serif;
-  font-size: 46px;
-  font-weight: 300;
-  color: var(--label);
-  white-space: nowrap;
-}
-
-.card {
-  background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-}
-
-.m-agenda { padding: 39px 44px; min-height: 0; overflow: hidden; }
-.m-agenda .rows { margin-top: 30px; display: flex; flex-direction: column; gap: 22px; }
-.agenda-row { display: flex; align-items: baseline; gap: 22px; }
-.agenda-row .t {
-  font-family: 'Jost', sans-serif;
-  font-size: 46px;
-  font-weight: 500;
-  color: var(--teak);
-  flex: none;
-  width: 135px;
-}
-.screen.compact .agenda-row .t { font-size: 46px; }
-.agenda-row .n {
-  font-family: 'Jost', sans-serif;
-  font-size: 48px;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.agenda-row .t.allday { font-family: 'Work Sans'; font-size: 24px; font-weight: 600; letter-spacing: .1em; text-transform: uppercase; color: var(--caption); align-self: center; }
-
-.m-advice {
-  background: var(--olive);
-  border-radius: var(--radius);
-  padding: 39px 44px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 26px;
-  min-height: 0;
-}
-.m-advice .sec-label { color: var(--olive-label); }
-.m-advice .text {
-  font-family: 'Jost', sans-serif;
-  font-size: 57px;
-  line-height: 1.28;
-  color: #FAF7F0;
-  white-space: pre-line;
-}
-.screen.compact .m-advice .text { font-size: 52px; }
-
-.m-stats {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
-  gap: 24px;
-  min-height: 0;
-}
-.tile {
-  background: var(--card);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 31px 35px;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  gap: 13px;
-  min-height: 0;
-  overflow: hidden;
-}
-.tile .cap {
-  font-size: 24px;
-  font-weight: 500;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  color: var(--caption);
-}
-.tile .pair { display: flex; gap: 48px; }
-.tile .stack { display: flex; flex-direction: column; gap: 9px; }
-.tile .v {
-  font-family: 'Jost', sans-serif;
-  font-size: 65px;
-  line-height: 1;
-  color: var(--ink);
-  white-space: nowrap;
-}
-.screen.compact .tile .v { font-size: 59px; }
-.tile .v.dim { color: var(--label); }
-
-.tile.alerting { background: var(--alert); }
-.tile.alerting .v, .tile.alerting .v.dim { color: var(--alert-text); }
-.tile.alerting .cap { color: var(--alert-text); opacity: .8; }
-
-.tile.power .head { display: flex; justify-content: space-between; align-items: baseline; }
-.tile.power .total {
-  font-family: 'Jost', sans-serif;
-  font-size: 48px;
-  line-height: 1;
-  color: var(--ink);
-  white-space: nowrap;
-}
-.tile.power .total small { font-size: 28px; color: var(--label); font-weight: 400; margin-left: 6px; }
-.bars {
-  display: flex;
-  align-items: flex-end;
-  gap: 4px;
-  height: 65px;
-}
-.bars .b {
-  flex: 1;
-  background: var(--teak-light);
-  border-radius: 2px 2px 0 0;
-  min-height: 4px;
-}
-.bars .b:last-child { background: var(--walnut); } /* the last bar is "now" */
-.bars.water .b { background: var(--sage); }
-.bars.water .b:last-child { background: var(--walnut); }
-.axis {
-  display: flex;
-  justify-content: space-between;
-  font-size: 22px;
-  font-weight: 500;
-  letter-spacing: .1em;
-  text-transform: uppercase;
-  color: var(--caption);
-}
-
-.m-footer {
-  flex: none;
-  padding: 0 65px 35px;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 40px;
-  font-size: 30px;
-  color: var(--ink-mid);
-}
-.m-foot-left {
-  display: flex;
-  align-items: center;
-  gap: 20px;
-  min-width: 0;
-}
-.m-foot-right { flex: none; }
-.m-footer .dot {
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  background: var(--teak);
-  flex: none;
-}
-.m-footer.empty { visibility: hidden; }
-
-/* ------------------------------------------------ commute + bird */
-
-.m-commute {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  font-size: 30px;
-  color: var(--ink-mid);
-  min-width: 0;
-}
-.m-commute-text { min-width: 0; }
-.m-commute .route { color: var(--label); font-size: .82em; }
-
-/* Inline MDI glyphs inherit their colour from the text they sit beside. */
-.icon {
-  width: 1em;
-  height: 1em;
-  flex: none;
-  fill: currentColor;
-}
-.m-commute .icon { color: var(--teak); width: 1.15em; height: 1.15em; }
-
-.bird { display: flex; align-items: center; gap: 20px; min-width: 0; }
-.bird-img {
-  flex: none;
-  object-fit: cover;
-  border-radius: 6px;
-  background: rgba(0, 0, 0, .06);
-}
-.bird-text { min-width: 0; }
-.bird-label {
-  font-weight: 600;
-  letter-spacing: .18em;
-  text-transform: uppercase;
-  color: var(--caption);
-}
-.bird-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.bird-meta { color: var(--label); }
-
-/* Morning reads name-then-photo: words first, photo closing the line. */
-.bird.small .bird-text { text-align: right; }
-.bird.small .bird-img { width: 74px; height: 74px; }
-.bird.small .bird-label { font-size: 19px; margin-bottom: 2px; }
-.bird.small .bird-name { font-size: 30px; color: var(--ink-mid); line-height: 1.1; }
-.bird.small .bird-meta { font-size: 21px; }
-
-/* ------------------------------------------------ evening */
-
-.e-body {
-  flex: 1;
-  display: flex;
-  padding: 57px 65px;
-  gap: 57px;
-  min-height: 0;
-}
-.e-left {
-  flex: 1.4;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.e-left .rows { margin-top: 44px; display: flex; flex-direction: column; gap: 30px; }
-.e-left .agenda-row .t { font-size: 61px; width: 175px; }
-.e-left .agenda-row .n { font-size: 65px; }
-.e-prep {
-  margin-top: auto;
-  background: var(--olive);
-  border-radius: var(--radius);
-  padding: 33px 39px;
-  display: flex;
-  flex-direction: column;
-  gap: 22px;
-  color: #FAF7F0;
-}
-.e-prep .sec-label { color: var(--olive-label); }
-.e-prep .prep-text {
-  font-family: 'Jost', sans-serif;
-  font-size: 57px;
-  line-height: 1.28;
-  white-space: pre-line;
-}
-/* On a night with nothing to do, the box carries the bird instead of an
-   empty heading or a restatement of the agenda printed right above it. */
-.e-prep.bird-card { padding: 28px 33px; }
-.bird.evening { gap: 26px; }
-/* Photo leads here, unlike the morning strip where it closes the line. */
-.bird.evening .bird-img { order: -1; width: 128px; height: 128px; border-radius: 6px; }
-.bird.evening .bird-label { font-size: 24px; color: var(--olive-label); }
-.bird.evening .bird-name {
-  font-family: 'Jost', sans-serif;
-  font-size: 50px;
-  line-height: 1.15;
-  color: #FAF7F0;
-}
-.bird.evening .bird-meta { font-size: 26px; color: var(--olive-label); }
-.e-right {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 30px;
-  min-width: 0;
-}
-.e-card { padding: 35px 44px; display: flex; flex-direction: column; gap: 17px; }
-.e-card .big {
-  font-family: 'Jost', sans-serif;
-  font-size: 79px;
-  line-height: 1.05;
-  color: var(--ink);
-  white-space: nowrap;
-}
-.e-card .sub { font-size: 30px; color: var(--ink-mid); }
-.e-card.alerting { background: var(--alert); }
-.e-card.alerting .big, .e-card.alerting .sub { color: var(--alert-text); }
-.e-card.alerting .sec-label { color: var(--alert-text); opacity: .8; }
-
-.e-usage { flex: 1; padding: 35px 44px; display: flex; flex-direction: column; justify-content: center; gap: 30px; min-height: 0; }
-.e-usage .chart { display: flex; flex-direction: column; gap: 15px; }
-.e-usage .head { display: flex; justify-content: space-between; align-items: baseline; }
-.e-usage .total {
-  font-family: 'Jost', sans-serif;
-  font-size: 48px;
-  line-height: 1;
-  color: var(--ink);
-}
-.e-usage .total small { font-size: 28px; color: var(--label); font-weight: 400; margin-left: 6px; }
-.e-usage .bars { height: 57px; }
-
-/* Gas has no hourly history to chart, so it rides along as a bare total. */
-.e-usage .chart.gas { gap: 0; }
-
-/* ------------------------------------------------ night */
-
-.screen.night { background: var(--night-bg); }
-.n-body {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 35px;
-  position: relative;
-}
-.n-clock {
-  font-family: 'Jost', sans-serif;
-  font-weight: 300;
-  font-size: 270px;
-  line-height: .84;
-  letter-spacing: -.03em;
-  color: var(--night-clock);
-}
-.n-temps {
-  font-size: 30px;
-  font-weight: 500;
-  letter-spacing: .24em;
-  text-transform: uppercase;
-  color: var(--night-label);
-}
-.n-cond {
-  font-family: 'Jost', sans-serif;
-  font-size: 57px;
-  color: var(--night-warm);
-}
-.n-first {
-  position: absolute;
-  bottom: 52px;
-  left: 0;
-  right: 0;
-  text-align: center;
-  font-size: 26px;
-  font-weight: 500;
-  letter-spacing: .22em;
-  text-transform: uppercase;
-  color: var(--night-tertiary);
-}
-.n-closure {
-  margin-top: 34px;
-  font-size: 30px;
-  font-weight: 500;
-  letter-spacing: .18em;
-  text-transform: uppercase;
-  color: var(--night-label);
-}
-/* An open door at night is the one thing on this screen worth a warm colour. */
-.n-closure.open { color: var(--night-warm); }
-
-.bird.night {
-  margin-top: 40px;
-  flex-direction: column;
-  gap: 14px;
-  text-align: center;
-}
-.bird.night .bird-label { font-size: 24px; color: var(--night-label); }
-.bird.night .bird-img {
-  width: 260px;
-  height: 260px;
-  border-radius: 10px;
-  opacity: .78;
-}
-.bird.night .bird-name {
-  font-family: 'Jost', sans-serif;
-  font-size: 38px;
-  color: var(--night-clock);
-}
-.bird.night .bird-meta {
-  font-size: 24px;
-  letter-spacing: .14em;
-  text-transform: uppercase;
-  color: var(--night-tertiary);
-}
-/* While Act now holds the hero slot (the server sets birdSize 'compact'), the bird is a small
-   row: photo on the left, label, name and time beside it. Same text sizes, far less height, so
-   the card stays clear of the first-up footer. The photo is 130 design pixels, as BirdCard sets
-   its width and height. */
-.bird.night.compact {
-  display: grid;
-  grid-template-columns: auto minmax(0, auto);
-  grid-template-rows: auto auto auto;
-  align-content: center;
-  align-items: center;
-  column-gap: 0;
-  row-gap: 0;
-  max-width: 100%;
-  margin-top: 20px;
-  text-align: left;
-}
-.bird.night.compact .bird-label { grid-column: 2; grid-row: 1; align-self: end; margin-bottom: 6px; }
-.bird.night.compact .bird-img { grid-column: 1; grid-row: 1 / 4; width: 130px; height: 130px; margin-right: 26px; }
-.bird.night.compact .bird-text { grid-column: 2; grid-row: 2 / 4; align-self: start; }
-
-
-/* v2 additions */
-.tile .cap.top { margin-bottom: auto; }
-.tile.power .head .cap { width: min-content; }
-.n-hero { width: 100%; height: 450px; padding: 0 65px; flex: none; }
-.agenda-row .n.dim { color: var(--label); }
-
-/* v2 hardening: long server strings clamp inside their box instead of pushing the layout. */
-.e-left .agenda-row .t.allday { font-size: 24px; width: 175px; }
-.screen.compact .e-left .agenda-row .t.allday { font-size: 24px; }
-.m-advice .text, .e-prep .prep-text, .e-card .sub {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-.m-advice .text { -webkit-line-clamp: 3; }
-.e-prep .prep-text { -webkit-line-clamp: 3; }
-.e-card .sub { -webkit-line-clamp: 2; }
-.e-card .big { overflow: hidden; text-overflow: ellipsis; padding-bottom: .2em; margin-bottom: -.2em; }
-.e-left { min-height: 0; }
-.e-prep { flex: none; }
-.m-foot-left > div:last-child, .m-commute-text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.m-commute-text { display: block; }
-.n-cond { max-width: 1700px; text-align: center; }
-
-.m-foot-right { flex: 0 1 auto; min-width: 0; max-width: 45%; }
-
-/* v2 paint: the overnight headline is a weather warning and is never cut. The server
-   picks the size class from the text length: '' up to 18 characters keeps the 1.x size
-   (79 px, one line), 'long' up to 38 characters is 58 px and may wrap to two lines, 'xlong'
-   beyond is 40 px and may wrap. A wrapped headline takes height from the usage card below it,
-   so that card's bars get shorter by the same amount and its content never spills. */
-.screen .e-card .big.long,
-.screen .e-card .big.xlong {
-  white-space: normal;
-  text-overflow: clip;
-  overflow-wrap: anywhere;
-  line-height: 1.1;
-}
-.screen .e-card .big.long { font-size: 58px; }
-.screen .e-card .big.xlong { font-size: 40px; }
-.e-right:has(.big.long) .e-usage .bars { max-height: 33px; }
-.e-right:has(.big.xlong) .e-usage .bars { max-height: 40px; }
-
-/* The rain caption is server text of unknown length: one line, so the tile keeps its 1.x height
-   and the value above it is never pushed out. */
-.tile .cap.rain-cap { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

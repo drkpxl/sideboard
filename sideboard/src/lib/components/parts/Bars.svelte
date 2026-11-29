@@ -5,6 +5,6 @@
 
 <div class="bars" class:water>
 	{#each values as pct, i (i)}
-		<div class="b" style:height="{pct}%"></div>
+		<i style:height="{pct}%"></i>
 	{/each}
 </div>
