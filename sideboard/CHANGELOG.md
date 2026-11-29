@@ -1,5 +1,11 @@
 # Changelog
 
+## 3.0.1
+
+- **Light mode is daytime.** The board is paper white from 15 minutes after sunrise until 15 minutes before sunset, and dark outside that window. When the sun is already up, today's sunrise comes from `next_rising` shifted a day back (the entity reports tomorrow's).
+- **Bigger type everywhere.** The hero is 340px, stat values 150px, labels 44px, the sub 88px, the footer and clock 40-96px. Nothing on the wall is small.
+- **The validator rejects a bare time** like "4:00" as a stat or line head with no sub or label, so a time always carries what it is for.
+
 ## 3.0.0
 
 - **The board is LLM-first.** The calm screen is composed by one pinned model (`llm_model`, default glm-5.3-flash) against an Ollama chat endpoint (`llm_url`, default https://ollama.com/api/chat) with a key in `llm_api_key`. Every `llm_interval_min` (default 15) the add-on sends the model a digest of the entities in `llm_entities` (52 by default), the family calendars, the daily forecast and the configured news feeds, plus the free-text `llm_context`. The model answers with 1 to 5 cards, at most one a hero word or number, plus a short footer. The answer is validated in code before it paints; the key is scrubbed from every error.
