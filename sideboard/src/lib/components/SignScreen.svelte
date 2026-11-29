@@ -157,6 +157,8 @@
 		line-height: 0.95;
 		letter-spacing: -0.01em;
 		overflow-wrap: anywhere;
+		max-height: 100%;
+		overflow: hidden;
 	}
 	.hero-word.dim {
 		color: var(--dim);
@@ -165,6 +167,8 @@
 		font-size: 88px;
 		font-weight: 400;
 		color: var(--dim);
+		max-height: 100%;
+		overflow: hidden;
 	}
 	.err {
 		font-size: 44px;
@@ -177,10 +181,19 @@
 		border-top: 4px solid var(--rule, #2a2a31);
 		padding-top: 48px;
 		flex-wrap: wrap;
+		flex: none;
+		min-height: 0;
+	}
+	.stat {
+		min-width: 0;
+		overflow: hidden;
 	}
 	.stat .n {
 		font-size: 150px;
 		font-weight: 600;
+		white-space: nowrap;
+		text-overflow: clip;
+		overflow: hidden;
 	}
 	.stat .l {
 		font-size: 44px;
@@ -201,15 +214,19 @@
 	.sign.fill-full .pane {
 		justify-content: space-evenly;
 		gap: 24px;
+		overflow: hidden;
 	}
 	.sign.fill-full .hero-word {
 		font-size: 560px;
+		max-height: 560px;
 	}
 	.sign.fill-full .sub {
 		font-size: 110px;
+		max-height: 220px;
 	}
 	.sign.fill-full .stat .n {
 		font-size: 190px;
+		max-height: 200px;
 	}
 	.sign.fill-full .stat .l {
 		font-size: 52px;

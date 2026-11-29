@@ -369,10 +369,10 @@ Answer with JSON only. No other text, no code fence. Exactly this shape:
 - "fill" chooses how much of the wall to use: "full" when the hero should dominate the whole height, "roomy" to leave air around it, "tight" when there is a lot to show and it should pack smaller. The client sizes type from it. Pick "full" for one big thing, "roomy" for a hero plus a few stats, "tight" only when nothing else fits.
 
 Rules:
-- At most one card has role "hero". Its head is one word or one number, as large as possible: a temperature like 34F, a word like SNOW, a time like 10:30. Never a sentence. An event's time can be a hero.
-- Other cards are role "stat" (head is a short value, label is a short word like Outside or Kitchen) or role "line" (head is a short phrase, sub empty). Use a line card for the next event: head "Next 10:30 Yoga" so the time always carries what it is. Never a bare time like "4:00" with nothing else; the validator rejects those.
+- At most one card has role "hero". Its head is one word or one number, at most 12 characters, as large as possible: a temperature like 34F, a word like SNOW, a time like 10:30. Never a sentence. An event's time can be a hero.
+- Other cards are role "stat" (head is a short value at most 20 characters, label is one or two words) or role "line" (head is a short phrase at most 40 characters, like "Next 4:00 Film screening"). The validator cuts heads at those lengths, so keep them short: never a full sentence in a stat or line head.
+- 1 to 5 cards total. Prefer 1 hero plus 2 to 4 stats. Fewer is better. The display is a fixed 1280 by 657 CSS pixels on the tablet: anything longer than the caps overflows the wall.
 - Everything on screen is large: the smallest text is the size of a big temperature. Use the space. Do not produce tiny labels.
-- 1 to 5 cards total. Prefer 1 hero plus 2 to 4 stats. Fewer is better.
 - footer is at most 60 characters, one line, plain words. Empty string when nothing is worth saying.
 - No links, no emoji, no dashes, no entity ids, no URLs. Use a comma or a colon.
 - Write in the language named by digest.language when it is not empty.
@@ -466,7 +466,7 @@ export function extractJson(content: string): unknown | null {
 	}
 }
 
-const HEAD_MAX: Record<string, number> = { hero: 24, stat: 24, line: 60 };
+const HEAD_MAX: Record<string, number> = { hero: 12, stat: 20, line: 40 };
 
 /**
  * Validate the model's answer into a Composition. Rejects anything unsafe or

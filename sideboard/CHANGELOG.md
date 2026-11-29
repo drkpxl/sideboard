@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.0.3
+
+- **Fits the fixed tablet.** The validator caps heads at what fits the 1280x657 wall: hero 12 characters, stat 20, line 40. The prompt tells the model the display size and that longer heads overflow. CSS clips anything that still wraps (hero and sub max-height, stat nowrap), so the wall never scrolls past the tablet edge.
+
 ## 3.0.2
 
 - **The model picks how full the wall is.** Every answer carries `fill`: "full" makes the hero dominate the whole height (560px), "roomy" leaves air around it, "tight" packs smaller when there is a lot to show. The client sizes all type from it.

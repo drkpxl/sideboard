@@ -249,6 +249,13 @@ describe('validateComposition', () => {
 		expect(validateComposition({ ...base, fill: 'tight' })?.fill).toBe('tight');
 		expect(validateComposition({ ...base, fill: 'bogus' })?.fill).toBe('roomy');
 	});
+	it('caps head lengths at what fits the fixed wall', () => {
+		const long = 'Next 4:00 Film screening and more text beyond the cap';
+		const c = validateComposition({ cards: [{ role: 'line', head: long, sub: '', label: '' }], footer: '' });
+		expect(c?.cards[0].head.length).toBeLessThanOrEqual(40);
+		const hero = validateComposition({ cards: [{ role: 'hero', head: 'SNOW TONIGHT LONG', sub: '', label: '' }], footer: '' });
+		expect(hero?.cards[0].head.length).toBeLessThanOrEqual(12);
+	});
 });
 
 describe('runOnce', () => {
