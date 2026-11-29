@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.0.0-beta.3
+
+- **Fixed:** agenda rows and the ambient next-event line wrap onto a second line instead of running under the right column.
+
+## 2.0.0-beta.2
+
+The Credenza design (see below; version bumped without a changelog entry).
+
 ## 2.0.0-beta.1
 
 A beta on the `v2` branch, not a release. Nothing here is published to the add-on store yet.
