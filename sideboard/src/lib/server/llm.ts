@@ -229,7 +229,7 @@ function nextEventToday(): NextEvent | null {
 	return { summary: next.summary, at: fmtClock(next.start), iso: next.startISO };
 }
 
-/** Sun times and the 15-minute light window, from the sun entity. */
+/** Sun times and the day flag: light mode from 15 min after sunrise to 15 min before sunset. */
 function sunBlock(): DigestSun {
 	const sun = ent(getConfig().entities.sun);
 	const a = (sun?.attributes ?? {}) as Record<string, unknown>;
@@ -241,11 +241,15 @@ function sunBlock(): DigestSun {
 	const set = parse(a.next_setting);
 	const t = nowMs();
 	const WINDOW = 15 * 60_000;
+	// next_rising is tomorrow's when the sun is already up: today's is then next_rising minus a day.
+	const riseToday = rise !== null && set !== null && rise.getTime() > set.getTime() ? new Date(rise.getTime() - 86_400_000) : rise;
 	const light_window =
-		(rise !== null && t >= rise.getTime() && t <= rise.getTime() + WINDOW) ||
-		(set !== null && t >= set.getTime() - WINDOW && t <= set.getTime());
+		riseToday !== null &&
+		set !== null &&
+		t >= riseToday.getTime() + WINDOW &&
+		t <= set.getTime() - WINDOW;
 	return {
-		sunrise: rise ? fmtClock(rise) : null,
+		sunrise: riseToday ? fmtClock(riseToday) : null,
 		sunset: set ? fmtClock(set) : null,
 		light_window
 	};
@@ -359,7 +363,8 @@ Answer with JSON only. No other text, no code fence. Exactly this shape:
 
 Rules:
 - At most one card has role "hero". Its head is one word or one number, as large as possible: a temperature like 34F, a word like SNOW, a time like 10:30. Never a sentence. An event's time can be a hero.
-- Other cards are role "stat" (head is a short value, label is a short word like Outside or Kitchen) or role "line" (head is a short phrase, sub empty). Use a line card for the next event: head "Next 10:30 Yoga" or a stat with head "10:30" and label the event name if the hero is something else.
+- Other cards are role "stat" (head is a short value, label is a short word like Outside or Kitchen) or role "line" (head is a short phrase, sub empty). Use a line card for the next event: head "Next 10:30 Yoga" so the time always carries what it is. Never a bare time like "4:00" with nothing else; the validator rejects those.
+- Everything on screen is large: the smallest text is the size of a big temperature. Use the space. Do not produce tiny labels.
 - 1 to 5 cards total. Prefer 1 hero plus 2 to 4 stats. Fewer is better.
 - footer is at most 60 characters, one line, plain words. Empty string when nothing is worth saying.
 - No links, no emoji, no dashes, no entity ids, no URLs. Use a comma or a colon.
@@ -461,6 +466,9 @@ const HEAD_MAX: Record<string, number> = { hero: 24, stat: 24, line: 60 };
  * misshapen: more than one hero, empty heads, overlong text, unknown roles,
  * extra keys ignored. Returns null when invalid.
  */
+/** A bare time is meaningless on a wall: a stat or line head that is only a clock needs its sub or label. */
+const BARE_TIME = /^(?:\d{1,2}:\d{2}\s*(?:[ap]m)?|\d{1,2}\s*[ap]m)$/i;
+
 export function validateComposition(raw: unknown): Composition | null {
 	if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
 	const r = raw as Record<string, unknown>;
@@ -477,6 +485,8 @@ export function validateComposition(raw: unknown): Composition | null {
 		const label = cleanText((c as Record<string, unknown>).label, 24);
 		if (head === '') return null;
 		if (role === 'stat' && label === '') return null;
+		// "4:00" alone means nothing: a time head must carry what it is for.
+		if (role !== 'hero' && BARE_TIME.test(head) && sub === '' && label === '') return null;
 		cards.push({ role: role as Card['role'], head, sub, label });
 	}
 	if (heroes > 1) return null;

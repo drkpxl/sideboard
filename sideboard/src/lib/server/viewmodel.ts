@@ -232,7 +232,7 @@ function llmView(): LlmView {
 	};
 }
 
-/** The sun light window, recomputed per frame so it flips without a model run. */
+/** Light mode is daytime: 15 min after sunrise to 15 min before sunset. */
 function lightWindowNow(): boolean {
 	const sun = ent(getConfig().entities.sun);
 	const a = (sun?.attributes ?? {}) as Record<string, unknown>;
@@ -244,9 +244,9 @@ function lightWindowNow(): boolean {
 	const set = parse(a.next_setting);
 	const t = nowMs();
 	const W = 15 * 60_000;
-	return (
-		(rise !== null && t >= rise && t <= rise + W) || (set !== null && t >= set - W && t <= set)
-	);
+	// next_rising is tomorrow's when the sun is already up: today's is then next_rising minus a day.
+	const riseToday = rise !== null && set !== null && rise > set ? rise - 86_400_000 : rise;
+	return riseToday !== null && set !== null && t >= riseToday + W && t <= set - W;
 }
 
 // ---------------------------------------------------------------- the cache

@@ -98,16 +98,27 @@
 	.sign.light .sub,
 	.sign.light .stat .l,
 	.sign.light .foot {
-		color: #6f675c;
+		color: var(--dim);
 	}
 	.sign.light .hero-word.dim {
-		color: #b3ab9c;
+		color: var(--dim);
 	}
 	.sign.light .row {
 		border-top-color: #1d1a16;
 	}
+	.sign.light {
+		--rule: #1d1a16;
+	}
 	.sign.light .err {
 		color: #9a3b1e;
+	}
+	/* Brighter at night, darker by day: the mode owns the dim text colour. */
+	:global(html:has(.sign.light)) .sign,
+	:global(body:has(.sign.light)) .sign {
+		--dim: #6f675c;
+	}
+	.sign {
+		--dim: #a8a49b;
 	}
 	:global(html:has(.sign)), :global(body:has(.sign)) {
 		background: #101014;
@@ -121,67 +132,67 @@
 		align-items: baseline;
 	}
 	.clock {
-		font-size: 64px;
+		font-size: 96px;
 		font-weight: 300;
-		color: #8f8b83;
+		color: var(--dim);
 	}
 	.stamp {
-		font-size: 28px;
+		font-size: 40px;
 		letter-spacing: 0.2em;
 		text-transform: uppercase;
-		color: #8f8b83;
+		color: var(--dim);
 	}
 	.pane {
 		flex: 1;
 		display: flex;
 		flex-direction: column;
 		justify-content: center;
-		gap: 42px;
+		gap: 56px;
 		min-height: 0;
 	}
 	.hero-word {
-		font-size: 260px;
+		font-size: 340px;
 		font-weight: 700;
 		line-height: 0.95;
 		letter-spacing: -0.01em;
 		overflow-wrap: anywhere;
 	}
 	.hero-word.dim {
-		color: #6f6b63;
+		color: var(--dim);
 	}
 	.sub {
-		font-size: 56px;
+		font-size: 88px;
 		font-weight: 400;
-		color: #8f8b83;
+		color: var(--dim);
 	}
 	.err {
-		font-size: 30px;
+		font-size: 44px;
 		color: #b0764a;
 		max-width: 1400px;
 	}
 	.row {
 		display: flex;
-		gap: 72px;
-		border-top: 3px solid #2a2a31;
-		padding-top: 36px;
+		gap: 110px;
+		border-top: 4px solid var(--rule, #2a2a31);
+		padding-top: 48px;
 		flex-wrap: wrap;
 	}
 	.stat .n {
-		font-size: 88px;
+		font-size: 150px;
 		font-weight: 600;
 	}
 	.stat .l {
-		font-size: 28px;
+		font-size: 44px;
 		letter-spacing: 0.14em;
 		text-transform: uppercase;
-		color: #8f8b83;
-		margin-top: 6px;
+		color: var(--dim);
+		margin-top: 10px;
 	}
 	.foot {
 		display: flex;
 		justify-content: space-between;
-		font-size: 26px;
-		color: #8f8b83;
+		font-size: 40px;
+		color: var(--dim);
 		letter-spacing: 0.08em;
 		text-transform: uppercase;
 	}

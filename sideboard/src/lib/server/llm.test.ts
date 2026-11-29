@@ -151,23 +151,29 @@ describe('digest', () => {
 		]);
 	});
 
-	it('flags the light window from the sun entity', () => {
+	it('flags daytime from 15 min after sunrise to 15 min before sunset, handling next_rising being tomorrow', () => {
 		const t = Date.now();
-		S.entities = {
-			'sun.sun': {
-				entity_id: 'sun.sun',
-				state: 'above_horizon',
-				attributes: {
-					next_rising: new Date(t - 5 * 60_000).toISOString(),
-					next_setting: new Date(t + 8 * 3600_000).toISOString()
-				},
-				last_changed: '',
-				last_updated: '',
-				last_reported: ''
-			}
+		const mk = (riseOffsetMs: number, setOffsetMs: number) => {
+			S.entities = {
+				'sun.sun': {
+					entity_id: 'sun.sun',
+					state: 'above_horizon',
+					attributes: {
+						next_rising: new Date(t + riseOffsetMs).toISOString(),
+						next_setting: new Date(t + setOffsetMs).toISOString()
+					},
+					last_changed: '',
+					last_updated: '',
+					last_reported: ''
+				}
+			};
 		};
+		// next_rising is tomorrow, next_setting is today: today's sunrise is next_rising minus a day.
+		mk(16 * 3600_000, 6 * 3600_000); // sunrise today was 8h ago, sunset in 6h
 		expect(buildDigest([]).sun.light_window).toBe(true);
-		S.entities['sun.sun'].attributes.next_rising = new Date(t - 3600_000).toISOString();
+		mk(16 * 3600_000, 10 * 60_000); // sunset in 10 min: inside the dark edge
+		expect(buildDigest([]).sun.light_window).toBe(false);
+		mk(-5 * 60_000, 8 * 3600_000); // sunrise was 5 min ago (previous day value): dark edge
 		expect(buildDigest([]).sun.light_window).toBe(false);
 	});
 
@@ -229,6 +235,12 @@ describe('validateComposition', () => {
 		expect(validateComposition({ cards: [{ role: 'weird', head: 'A' }] })).toBeNull();
 		expect(validateComposition({ cards: Array.from({ length: 6 }, () => ({ role: 'line', head: 'x' })) })).toBeNull();
 		expect(validateComposition({ cards: [] })).toBeNull();
+	});
+	it('rejects a bare time as a non-hero head with no sub or label', () => {
+		expect(validateComposition({ cards: [{ role: 'stat', head: '4:00', sub: '', label: 'Film' }] })).not.toBeNull();
+		expect(validateComposition({ cards: [{ role: 'line', head: '4:00', sub: '', label: '' }] })).toBeNull();
+		expect(validateComposition({ cards: [{ role: 'stat', head: '4:00', sub: '', label: '' }] })).toBeNull();
+		expect(validateComposition({ cards: [{ role: 'hero', head: '4:00', sub: 'Film screening', label: '' }] })).not.toBeNull();
 	});
 });
 
