@@ -54,11 +54,13 @@ export interface DigestEvent {
 	upcoming: boolean;
 }
 
-/** The next timed event today, computed in code so the model cannot mislabel it. */
+/** The next timed event today, computed in code so the model cannot mislabel it or miscalculate duration. */
 export interface NextEvent {
 	summary: string;
 	at: string | null;
 	iso: string;
+	in_minutes: number;
+	in_text: string;
 }
 
 /** One forecast day. */
@@ -290,23 +292,53 @@ function openDoorsList(states: HaStates, ids: readonly string[]): string[] {
 	return out;
 }
 
-function eventRow(cal: string, e: CalEvent): DigestEvent {
+function localClock(d: Date, tz: string, hour12: boolean): string {
+	try {
+		return new Intl.DateTimeFormat('en-US', {
+			timeZone: tz,
+			hour: 'numeric',
+			minute: '2-digit',
+			hour12
+		}).format(d);
+	} catch {
+		return fmtClock(d);
+	}
+}
+
+function fmtDuration(mins: number): string {
+	const m = Math.max(0, Math.round(mins));
+	if (m < 60) return `in ${m} min`;
+	const h = Math.floor(m / 60);
+	const rem = m % 60;
+	if (rem < 10) return h === 1 ? 'in 1 hour' : `in ${h} hours`;
+	return `in ${h}h ${rem}m`;
+}
+
+function eventRow(cal: string, e: CalEvent, tz: string, hour12: boolean): DigestEvent {
 	const t = nowMs();
 	return {
 		calendar: cal,
 		summary: e.summary,
 		start: e.startISO,
 		allDay: e.allDay,
-		at: e.allDay ? e.startISO.slice(0, 10) : fmtClock(e.start),
+		at: e.allDay ? e.startISO.slice(0, 10) : localClock(e.start, tz, hour12),
 		upcoming: e.start.getTime() > t
 	};
 }
 
 /** The next timed event today, or null. Computed here, never by the model. */
-function nextEventToday(): NextEvent | null {
-	const next = timedEvents(getCalToday()).find((e) => e.start.getTime() > nowMs());
+function nextEventToday(tz: string, hour12: boolean): NextEvent | null {
+	const t = nowMs();
+	const next = timedEvents(getCalToday()).find((e) => e.start.getTime() > t);
 	if (!next) return null;
-	return { summary: next.summary, at: fmtClock(next.start), iso: next.startISO };
+	const inMinutes = Math.max(1, Math.round((next.start.getTime() - t) / 60_000));
+	return {
+		summary: next.summary,
+		at: localClock(next.start, tz, hour12),
+		iso: next.startISO,
+		in_minutes: inMinutes,
+		in_text: fmtDuration(inMinutes)
+	};
 }
 
 /** Sun times and the day flag: light mode from 15 min after sunrise to 15 min before sunset. */
@@ -441,8 +473,9 @@ export function buildDigest(safetyLines: readonly string[]): Digest {
 		.map((id) => (states[id] && keepEntity(id, states[id], isWorkday) ? entRow(id, states[id]) : null))
 		.filter((x): x is DigestEntity => x !== null);
 	const cal = getConfig().entities.familyCalendar ?? '';
-	const events_today = getCalToday().slice(0, MAX_EVENTS).map((e) => eventRow(cal, e));
-	const events_tomorrow = getCalTomorrow().slice(0, MAX_EVENTS).map((e) => eventRow(cal, e));
+	const hour12 = getHour12();
+	const events_today = getCalToday().slice(0, MAX_EVENTS).map((e) => eventRow(cal, e, tz, hour12));
+	const events_tomorrow = getCalTomorrow().slice(0, MAX_EVENTS).map((e) => eventRow(cal, e, tz, hour12));
 	const forecast_daily = getDaily().slice(0, MAX_FORECAST).map((f) => forecastRow(f as Record<string, unknown>));
 	const newsIds = ids.filter((id) => id.startsWith('event.'));
 	const mkt = marketList(states, ids, isWeekend, localDate, tz);
@@ -452,19 +485,19 @@ export function buildDigest(safetyLines: readonly string[]): Digest {
 		zone: tz,
 		day_of_week: dayOfWeek,
 		local_date: localDate,
-		local_time: fmtClock(current),
+		local_time: localClock(current, tz, hour12),
 		is_weekend: isWeekend,
 		is_workday: isWorkday,
 		locale: getLocale(),
 		language: L.locale,
-		hour12: getHour12(),
+		hour12,
 		ha_ok: !getHaLink().offline,
 		safety: [...safetyLines],
 		doors_open: openDoorsList(states, ids),
 		entities,
 		events_today,
 		events_tomorrow,
-		next_event: nextEventToday(),
+		next_event: nextEventToday(tz, hour12),
 		forecast_daily,
 		headlines: headlineList(states, newsIds),
 		markets_open: mkt.open,
@@ -510,7 +543,7 @@ Layout & character limits (hard-enforced by the validator for a fixed 1280x657 t
 - footer (max 64 chars, or ""): one quiet line (sunset, tomorrow preview, or one short headline).
 
 Judgment rules:
-- Use digest.next_event for the next upcoming event. Never call an upcoming event "now". Never treat past events (upcoming: false) as upcoming.
+- Use digest.next_event for the next upcoming event (and next_event.in_text if stating how soon it is; never do mental time arithmetic). Never call an upcoming event "now". Never treat past events (upcoming: false) as upcoming.
 - If digest.markets is empty (weekends, holidays, market closed), do NOT mention stocks or markets.
 - Always distinguish temperatures by location ("Outside" vs "Kitchen" vs "Cozy Cottage" vs "Tomorrow"). Never show a bare temperature without naming where it is.
 - Never mention digest.safety items: safety tiers preempt the board automatically.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.0.5
+
+- **Exact countdowns in code.** `digest.next_event` now includes `in_minutes`, `in_text` (e.g. `in 4 hours`), and full AM/PM local clock strings (`4:00 PM`, `11:55 AM`) so the model never miscalculates how far away an event is.
+
 ## 3.0.4
 
 - **Fixed-grid Sign architecture (zero overflow, zero hidden labels).** Replaced the flex-wrap layout with a strict 1920×1200 CSS Grid (`header / main / 1-row stats / footer`). The main stage splits into Hero + right-side Focus (next event, headline, or house alert) to use the full widescreen canvas cleanly without leaving empty space or wrapping stats off the bottom. Labels sit above every value (hero, focus, and all 1–3 bottom stats) and are required by the validator.
