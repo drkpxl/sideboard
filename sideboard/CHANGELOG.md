@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.0-beta.6
+
+- **Fixed:** the markets strip and the evening panel fit the stage again (verified on the tablet).
+
 ## 2.0.0-beta.5
 
 - **New: a markets strip on the evening screen.** Set `market_entities` to the sensors that carry quotes (the defaults are the owner's Yahoo Finance ones: S&P 500, NASDAQ, Dow Inc., Alphabet, Vail Resorts). Each shows the price and the day's change, read from `regularMarketChangePercent`, hidden entirely when the list is empty or every entity is unavailable. Entity list capped at five, chosen in config order. Spanish: `Mercados`.
