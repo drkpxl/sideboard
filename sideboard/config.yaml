@@ -1,5 +1,5 @@
 name: Sideboard 2 beta
-version: "2.0.0-beta.6"
+version: "2.0.0-beta.7"
 slug: sideboard_beta
 description: "A passive day dashboard for a wall tablet, with four screens: morning, evening, night and ambient"
 url: https://github.com/drkpxl/sideboard

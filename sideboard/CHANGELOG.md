@@ -1,5 +1,9 @@
 # Changelog
 
+## 2.0.0-beta.7
+
+- **Fixed:** the markets strip lives in the before-bed panel beside the evening prep line, sized for it.
+
 ## 2.0.0-beta.6
 
 - **Fixed:** the markets strip and the evening panel fit the stage again (verified on the tablet).
