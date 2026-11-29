@@ -35,6 +35,16 @@
 					<div class="lab">{S.beforeBed}</div>
 					<p>{paint.prep}</p>
 				{/if}
+				{#if paint.markets && paint.markets.length > 0}
+					<div class="mkts">
+						<div class="lab">{paint.marketsLabel}</div>
+						<div class="mrow">
+							{#each paint.markets as q}
+								<span class="q"><b>{q.name}</b><span class="qv">{q.value}{#if q.change}<i class:down={q.change.startsWith('-')}>{q.change}</i>{/if}</span></span>
+							{/each}
+						</div>
+					</div>
+				{/if}
 			</section>
 			<section class="pn wx on" class:alerting={paint.overnightAlerting}>
 				<div class="lab">{S.overnight}</div>
@@ -67,16 +77,6 @@
 						<div class="uh">
 							<span class="lab">{S.gasToday}</span>
 							<span class="tot"><b>{paint.gasTotal}</b><small>{e.gas.unit}</small></span>
-						</div>
-					</div>
-				{/if}
-				{#if paint.markets && paint.markets.length > 0}
-					<div class="u mkts">
-						<div class="lab">{paint.marketsLabel}</div>
-						<div class="mrow">
-							{#each paint.markets as q}
-								<span class="q"><b>{q.name}</b><span class="qv">{q.value}{#if q.change}<i class:down={q.change.startsWith('-')}>{q.change}</i>{/if}</span></span>
-							{/each}
 						</div>
 					</div>
 				{/if}

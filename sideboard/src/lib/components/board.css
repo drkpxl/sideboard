@@ -707,44 +707,42 @@ body:has(.board.night) {
 	.usage .bars {
 		margin-top: 8px;
 	}
-	.usage .mkts .mrow {
+	.prep .mkts {
+		margin-top: 16px;
+	}
+	.prep .mkts .mrow {
 		display: flex;
 		flex-wrap: wrap;
-		gap: 2px 16px;
-		margin-top: 4px;
+		gap: 2px 12px;
+		margin-top: 2px;
 	}
-	.usage .mkts .q {
+	.prep .mkts .q {
 		display: flex;
 		align-items: baseline;
 		gap: 6px;
 		white-space: nowrap;
 	}
-	.usage .mkts .lab {
 		font-size: 11px;
 		margin-bottom: 0;
 	}
-	.usage .mkts .q b {
+	.prep .mkts .q b {
 		font-weight: 600;
 		font-size: 14px;
 		letter-spacing: 0.02em;
 		color: var(--cream);
 	}
-	.usage .mkts .qv {
+	.prep .mkts .qv {
 		font-size: 14px;
 		font-variant-numeric: tabular-nums;
 		color: var(--cream-2);
 	}
-	.usage .mkts .qv i {
+	.prep .mkts .qv i {
 		font-style: normal;
 		font-size: 11px;
 		margin-left: 3px;
 		color: var(--brass);
 	}
-	.usage .mkts .mrow {
-		gap: 0 12px;
-		margin-top: 2px;
-	}
-	.usage .mkts .qv i.down {
+	.prep .mkts .qv i.down {
 		color: var(--cream-2);
 	}
 	.usage .gas {
