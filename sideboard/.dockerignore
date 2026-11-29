@@ -4,7 +4,6 @@ build
 test
 scripts
 tsconfig.json
-vite.config.ts
 *.md
 .DS_Store
 .dockerignore
