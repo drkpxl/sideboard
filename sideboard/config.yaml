@@ -1,5 +1,5 @@
 name: Sideboard 2 beta
-version: "2.0.0-beta.4"
+version: "2.0.0-beta.5"
 slug: sideboard_beta
 description: "A passive day dashboard for a wall tablet, with four screens: morning, evening, night and ambient"
 url: https://github.com/drkpxl/sideboard
@@ -52,6 +52,12 @@ options:
   commute_sensor: sensor.waze_zeppelin_station
   workday_sensor: binary_sensor.workday_sensor
   commute_presence: person.steven
+  market_entities:
+    - sensor.yahoofinance_gspc
+    - sensor.yahoofinance_ixic
+    - sensor.yahoofinance_dow
+    - sensor.yahoofinance_googl
+    - sensor.yahoofinance_mtn
   morning_start: "05:30"
   morning_end: "09:30"
   evening_start: "16:30"
@@ -101,6 +107,8 @@ schema:
   commute_sensor: str?
   workday_sensor: str?
   commute_presence: str?
+  market_entities:
+    - str
   birdnet_sensor: str?
   bird_max_age_hours: int(1,72)?
   morning_start: match(^\d{2}:\d{2}$)

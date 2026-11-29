@@ -90,6 +90,9 @@ configuration:
   commute_presence:
     name: "Persona que viaja al trabajo"
     description: "Una entidad person, como person.alex, para que el trayecto salga solo cuando esa persona está en casa: si está vacía, sale esté quien esté en casa."
+  market_entities:
+    name: "Mercados que mostrar"
+    description: "Sensores de cotizaciones de Home Assistant, como sensor.yahoofinance_gspc, que se ven en la pantalla de la tarde con el cambio del día: quita todos para ocultar la franja."
   birdnet_sensor:
     name: "Sensor de BirdNET-Go"
     description: "La entidad sensor de BirdNET-Go, como sensor.birdnet_ultima_deteccion, que muestra el último pájaro oído: si está vacía, no se muestra ningún pájaro."

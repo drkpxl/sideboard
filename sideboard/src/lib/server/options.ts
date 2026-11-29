@@ -107,7 +107,8 @@ export function optionsToConfig(o: AddonOptions): RawConfig {
 			birdnetSensor: s(o.birdnet_sensor),
 			commuteSensor: s(o.commute_sensor),
 			workdaySensor: s(o.workday_sensor),
-			commutePresence: s(o.commute_presence)
+			commutePresence: s(o.commute_presence),
+			marketEntities: list(o.market_entities)
 		},
 		places: places(o.sensor_places),
 		dayparts: {

@@ -32,7 +32,8 @@ const CONFIG_110: RawConfig = {
 		birdnetSensor: null,
 		commuteSensor: null,
 		workdaySensor: null,
-		commutePresence: null
+		commutePresence: null,
+		marketEntities: []
 	},
 	dayparts: {
 		morningStart: '05:30',

@@ -82,6 +82,8 @@ export interface RawEntities {
 	commuteSensor?: string | null;
 	workdaySensor?: string | null;
 	commutePresence?: string | null;
+	/** New in 2. Market data entities shown on the evening screen (price in the state, day change in `regularMarketChangePercent`). */
+	marketEntities?: (string | null)[] | null;
 }
 
 /** Entity ids after normalising: lists are arrays, optional entities are `string | null`. */
@@ -126,6 +128,18 @@ export interface Entities {
 	commuteSensor: string | null;
 	workdaySensor: string | null;
 	commutePresence: string | null;
+	/** New in 2. See RawEntities.marketEntities. */
+	marketEntities: string[];
+}
+
+/** One instrument read from Home Assistant for the evening screen. */
+export interface MarketQuote {
+	/** Short display name, from the entity's friendly_name with a trailing Inc./Corp./Co. removed. */
+	name: string;
+	/** Price, thousands separators, at most two decimals, in the server locale. */
+	value: string;
+	/** Day change like "+1.6%" (one decimal, sign included), or null when the entity reports none. */
+	change: string | null;
 }
 
 /** NWS alert polling options. */
@@ -278,6 +292,8 @@ export interface AddonOptions {
 	indoor_temp_low?: number | null;
 	/** New in 2. Hours. Blank or missing turns the check off. */
 	sensor_silent_hours?: number | null;
+	/** New in 2. Market data entities shown on the evening screen, in order. Empty hides the strip. */
+	market_entities?: string[];
 	/** New in 2. 0.6 to 1.4, clamped by `normalizeConfig`. */
 	ui_scale?: number;
 }
@@ -445,6 +461,10 @@ export interface EveningPaint {
 	overnightSize: '' | 'long' | 'xlong';
 	/** The before-bed text for the v2 screen, no em dash. Lines joined by "\n". Null when there is none. */
 	prep: string | null;
+	/** Market quotes for the evening screen, at most 5, in config order. Present only when `market_entities` is set and at least one entity answered, so parity with 1.x holds for configs without it. */
+	markets?: MarketQuote[];
+	/** The localised label for the markets strip. Present with `markets`. */
+	marketsLabel?: string;
 }
 
 /** Paint-ready values for the night screen. */

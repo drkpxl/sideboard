@@ -13,7 +13,8 @@ export type GroupId =
 	| 'calendars'
 	| 'safety'
 	| 'doors'
-	| 'commute';
+	| 'commute'
+	| 'markets';
 
 export interface OptionText {
 	name: string;
@@ -108,7 +109,8 @@ const EN: Words = {
 		calendars: 'Calendars',
 		safety: 'Safety sensors',
 		doors: 'Doors',
-		commute: 'Commute'
+		commute: 'Commute',
+		markets: 'Markets'
 	},
 	choices: {
 		morning: 'Morning',
@@ -219,6 +221,10 @@ const EN: Words = {
 		commute_presence: {
 			name: 'Who commutes',
 			help: 'When set, the commute shows only while this person is home.'
+		},
+		market_entities: {
+			name: 'Markets to show',
+			help: 'Stock or index sensors from Home Assistant, like the Yahoo Finance ones: a compact strip on the evening screen with the price and the day change. Remove them all to hide the strip.'
 		},
 		morning_start: { name: 'Morning starts', help: 'When the morning screen begins.' },
 		morning_end: { name: 'Morning ends', help: 'When the morning screen ends.' },
@@ -341,7 +347,8 @@ const ES: Words = {
 		calendars: 'Calendarios',
 		safety: 'Sensores de seguridad',
 		doors: 'Puertas',
-		commute: 'Trayecto'
+		commute: 'Trayecto',
+		markets: 'Mercados'
 	},
 	choices: {
 		morning: 'Mañana',
@@ -452,6 +459,10 @@ const ES: Words = {
 		commute_presence: {
 			name: 'Quién hace el trayecto',
 			help: 'Si se define, el trayecto solo se muestra mientras esa persona esté en casa.'
+		},
+		market_entities: {
+			name: 'Mercados que mostrar',
+			help: 'Sensores de activos o índices de Home Assistant, como los de Yahoo Finance: una tira compacta en la pantalla de la tarde con el precio y el cambio del día. Quita todos para ocultar la tira.'
 		},
 		morning_start: { name: 'La mañana empieza', help: 'Cuándo empieza la pantalla de mañana.' },
 		morning_end: { name: 'La mañana termina', help: 'Cuándo termina la pantalla de mañana.' },

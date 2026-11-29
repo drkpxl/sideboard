@@ -162,7 +162,8 @@ export function trackedIds(): string[] {
 		e.birdnetSensor,
 		e.commuteSensor,
 		e.workdaySensor,
-		e.commutePresence
+		e.commutePresence,
+		...e.marketEntities
 	].filter((x): x is string => Boolean(x));
 	return [...new Set(ids)];
 }

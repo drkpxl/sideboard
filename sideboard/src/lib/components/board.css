@@ -707,6 +707,38 @@ body:has(.board.night) {
 	.usage .bars {
 		margin-top: 8px;
 	}
+	.usage .mkts .mrow {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 2px 16px;
+		margin-top: 4px;
+	}
+	.usage .mkts .q {
+		display: flex;
+		align-items: baseline;
+		gap: 6px;
+		white-space: nowrap;
+	}
+	.usage .mkts .q b {
+		font-weight: 600;
+		font-size: 15px;
+		letter-spacing: 0.02em;
+		color: var(--cream);
+	}
+	.usage .mkts .qv {
+		font-size: 15px;
+		font-variant-numeric: tabular-nums;
+		color: var(--cream-2);
+	}
+	.usage .mkts .qv i {
+		font-style: normal;
+		font-size: 12px;
+		margin-left: 4px;
+		color: var(--brass);
+	}
+	.usage .mkts .qv i.down {
+		color: var(--cream-2);
+	}
 	.usage .gas {
 		border-top: 2px solid var(--line);
 		padding-top: 12px;

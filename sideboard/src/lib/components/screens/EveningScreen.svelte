@@ -70,6 +70,16 @@
 						</div>
 					</div>
 				{/if}
+				{#if paint.markets && paint.markets.length > 0}
+					<div class="u mkts">
+						<div class="lab">{paint.marketsLabel}</div>
+						<div class="mrow">
+							{#each paint.markets as q}
+								<span class="q"><b>{q.name}</b><span class="qv">{q.value}{#if q.change}<i class:down={q.change.startsWith('-')}>{q.change}</i>{/if}</span></span>
+							{/each}
+						</div>
+					</div>
+				{/if}
 			</section>
 		</div>
 	</main>

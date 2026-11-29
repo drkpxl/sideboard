@@ -90,6 +90,9 @@ configuration:
   commute_presence:
     name: "Commuting person"
     description: "A person entity, like person.alex, so the commute shows only when that person is home: when empty, it shows whoever is home."
+  market_entities:
+    name: "Markets to show"
+    description: "Stock or index sensors from Home Assistant, like sensor.yahoofinance_gspc, shown as a strip on the evening screen with the day's change: remove them all to hide the strip."
   birdnet_sensor:
     name: "BirdNET-Go sensor"
     description: "The sensor entity from BirdNET-Go, like sensor.birdnet_last_detection, which shows the latest bird heard: when empty, no bird is shown."

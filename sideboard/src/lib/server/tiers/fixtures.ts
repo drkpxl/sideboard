@@ -53,7 +53,8 @@ export function testConfig(): Config {
 			birdnetSensor: null,
 			commuteSensor: null,
 			workdaySensor: null,
-			commutePresence: null
+			commutePresence: null,
+		marketEntities: []
 		},
 		places: {
 			[ID.leakGarage]: 'garage',

@@ -26,7 +26,7 @@ import type {
 const ADDON_OPTIONS_PATH = '/data/options.json';
 const SCREENS: Screen[] = ['morning', 'evening', 'night', 'ambient'];
 
-const LIST_KEYS = ['leakSensors', 'coSensors', 'smokeSensors', 'doorSensors', 'garageDoors'] as const;
+const LIST_KEYS = ['leakSensors', 'coSensors', 'smokeSensors', 'doorSensors', 'garageDoors', 'marketEntities'] as const;
 const SINGLE_KEYS = [
 	'weather',
 	'outdoorWeather',

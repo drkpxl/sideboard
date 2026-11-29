@@ -149,7 +149,8 @@ describe('the option table against config.yaml', () => {
 			'calendars',
 			'safety',
 			'doors',
-			'commute'
+			'commute',
+			'markets'
 		]);
 		for (const k of entityKeys) expect(FIT[k], k).toBeTruthy();
 	});
@@ -285,6 +286,10 @@ const MATCH: Record<string, { yes: ReturnType<typeof ce>[]; no: ReturnType<typeo
 	commute_presence: {
 		yes: [ce('person.test_p'), ce('device_tracker.test_d')],
 		no: [ce('sensor.test_person'), ce('binary_sensor.test_presence', { device_class: 'presence' })]
+	},
+	market_entities: {
+		yes: [ce('sensor.test_gspc', { unit_of_measurement: 'usd' }), ce('sensor.test_ixic', { unit_of_measurement: 'USD' })],
+		no: [ce('sensor.test_kwh', { unit_of_measurement: 'kWh' }), ce('sensor.test_no_unit'), ce('binary_sensor.test_usd', { unit_of_measurement: 'usd' })]
 	}
 };
 
@@ -632,6 +637,7 @@ describe('options to config to options', () => {
 			commute_sensor: 'sensor.test_commute',
 			workday_sensor: 'binary_sensor.test_workday',
 			commute_presence: 'person.test_person',
+			market_entities: ['sensor.test_sp500'],
 			morning_start: '06:00',
 			morning_end: '10:15',
 			evening_start: '17:00',
@@ -702,6 +708,7 @@ const EXAMPLE: Options = {
 	commute_sensor: '',
 	workday_sensor: '',
 	commute_presence: '',
+	market_entities: [],
 	morning_start: '05:30',
 	morning_end: '09:30',
 	evening_start: '16:30',
@@ -895,7 +902,7 @@ describe('GET /setup', () => {
 		expect(a.model.yaml).toContain('weather_entity: weather.test_home');
 		setup();
 		const b = (await load(event())) as { model: SetupModel };
-		expect(b.model.groups).toHaveLength(8);
+		expect(b.model.groups).toHaveLength(9);
 	});
 
 	it('follows the locale, and ?lang= overrides it', async () => {

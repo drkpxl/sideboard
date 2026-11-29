@@ -10,7 +10,7 @@ import {
 	paintRows,
 	tierPaint
 } from '#lib/server/layout.ts';
-import { S } from '#lib/server/state.ts';
+import { S, trackedIds } from '#lib/server/state.ts';
 import { buildViewmodel } from '#lib/server/viewmodel.ts';
 import { calEvent, forecast, haState, putStates, setup, teardown } from '#lib/server/test-helpers.ts';
 import type { Layout } from '#lib/types.ts';
@@ -251,7 +251,7 @@ describe('layout from a populated state', () => {
 		expect(e.axisStart).toBe('12A');
 		expect(e.axisEnd).toBe('1P');
 		expect(e.overnightAlerting).toBe(true); // storms overnight
-		expect(e.railParts).toEqual(['50° IN', '57° OUT']);
+		expect(e.railParts).toEqual(['50° IN', '57° OUT', 'AQI 150']);
 		expect(e.heading).toBe('TOMORROW · THURSDAY');
 		expect(e.agenda).toEqual([
 			{ time: '8:30', name: 'Test Early', allDay: false },
@@ -263,7 +263,7 @@ describe('layout from a populated state', () => {
 
 	it('fills the night and ambient paint', () => {
 		const l = populate().layout;
-		expect(l.night.tempsLine).toBe('50° INSIDE\u00a0·\u00a057° OUTSIDE');
+		expect(l.night.tempsLine).toBe('50° INSIDE\u00a0·\u00a057° OUTSIDE\u00a0·\u00a0AQI 150');
 		expect(l.ambient).toEqual({
 			temp: '57°',
 			tempSize: '',
@@ -275,7 +275,7 @@ describe('layout from a populated state', () => {
 			condition: 'Cloudy',
 			nextLabel: 'NEXT',
 			next: '3:30 PM · Test Practice',
-			railParts: ['SUNRISE 6:41', 'SUNSET 6:20']
+			railParts: ['SUNRISE 6:41', 'SUNSET 6:20', 'AQI 150']
 		});
 	});
 
@@ -449,5 +449,45 @@ describe('layout rules on hand-built input', () => {
 		const vm = base();
 		const l = buildLayout(vm, vm.ambient, vm.tiers);
 		expect(l.evening.heading).not.toMatch(/[–—-]/);
+	});
+});
+
+describe('markets strip (evening)', () => {
+	function populate(entities?: string[]) {
+		setup({
+			now: NOW,
+			config: { entities: { marketEntities: entities ?? ['sensor.test_sp500', 'sensor.test_nasdaq', 'sensor.test_bogus'] } }
+		});
+		putStates(
+			haState('sensor.test_sp500', '7297.49', { friendly_name: 'S&P 500', regularMarketChangePercent: 1.6 }),
+			haState('sensor.test_nasdaq', '24129.5', { friendly_name: 'NASDAQ Composite', regularMarketChangePercent: -0.4 }),
+			haState('sensor.test_bogus', 'unavailable', { friendly_name: 'Bogus' })
+		);
+		S.powerHours = [1];
+		S.powerNowKw = 1;
+		S.haOk = true;
+		return buildViewmodel();
+	}
+
+	it('formats the configured quotes, skipping entities that did not answer', () => {
+		const vm = populate();
+		expect(vm.layout.evening.markets).toEqual([
+			{ name: 'S&P 500', value: '7,297.49', change: '+1.6%' },
+			{ name: 'NASDAQ Composite', value: '24,129.5', change: '-0.4%' }
+		]);
+		expect(vm.layout.evening.marketsLabel).toBe('MARKETS');
+	});
+
+	it('omits the keys entirely when no market entity is configured, so parity with 1.x holds', () => {
+		setup({ now: NOW });
+		S.haOk = true;
+		const vm = buildViewmodel();
+		expect('markets' in vm.layout.evening).toBe(false);
+		expect('marketsLabel' in vm.layout.evening).toBe(false);
+	});
+
+	it('tracks the market entities in the state poll', () => {
+		populate(['sensor.test_sp500']);
+		expect(trackedIds()).toContain('sensor.test_sp500');
 	});
 });

@@ -61,6 +61,7 @@ export const OPTION_SPECS: readonly OptionSpec[] = [
 	{ key: 'commute_sensor', kind: 'entity', optional: true },
 	{ key: 'workday_sensor', kind: 'entity', optional: true },
 	{ key: 'commute_presence', kind: 'entity', optional: true },
+	{ key: 'market_entities', kind: 'entities' },
 	{ key: 'morning_start', kind: 'time' },
 	{ key: 'morning_end', kind: 'time' },
 	{ key: 'evening_start', kind: 'time' },

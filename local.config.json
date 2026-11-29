@@ -36,7 +36,14 @@
     "birdnetSensor": null,
     "commuteSensor": "sensor.waze_zeppelin_station",
     "workdaySensor": "binary_sensor.workday_sensor",
-    "commutePresence": "person.steven"
+    "commutePresence": "person.steven",
+    "marketEntities": [
+      "sensor.yahoofinance_gspc",
+      "sensor.yahoofinance_ixic",
+      "sensor.yahoofinance_dow",
+      "sensor.yahoofinance_googl",
+      "sensor.yahoofinance_mtn"
+    ]
   },
   "places": {
     "binary_sensor.basement_water_leak_sensor_safety": "basement",

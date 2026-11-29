@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.0-beta.5
+
+- **New: a markets strip on the evening screen.** Set `market_entities` to the sensors that carry quotes (the defaults are the owner's Yahoo Finance ones: S&P 500, NASDAQ, Dow Inc., Alphabet, Vail Resorts). Each shows the price and the day's change, read from `regularMarketChangePercent`, hidden entirely when the list is empty or every entity is unavailable. Entity list capped at five, chosen in config order. Spanish: `Mercados`.
+- **Air quality is always visible, not only when it is bad.** The outdoor AQI now rides on the ambient and evening rails (`AQI 125`) and on the night screen's temperatures line, next to the temperatures. The morning screen keeps its tile.
+- **Fixed: long calendar entries no longer run under the right column** (wrap to a second line) on the morning and evening screens.
+- **Note:** the evening viewmodel gains `markets` and `marketsLabel` keys only when `market_entities` is set, so parity with 1.x is unaffected for configs without it.
+
 ## 2.0.0-beta.4
 
 - **The beta takes over port 8090.** The beta is now the board on the usual port; Sideboard 1.x is stopped and moves aside. In the options only the host port changed.

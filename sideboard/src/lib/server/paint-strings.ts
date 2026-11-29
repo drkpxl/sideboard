@@ -20,6 +20,8 @@ export interface PaintStrings {
 	tomorrowWord: string;
 	/** The one line of the offline hero, painted when the tablet has lost the Sideboard server (D16). */
 	offlineLine: string;
+	/** Label over the evening markets strip. */
+	marketsLabel: string;
 }
 
 export const PAINT_STRINGS: { en: PaintStrings; es: PaintStrings } = {
@@ -28,14 +30,16 @@ export const PAINT_STRINGS: { en: PaintStrings; es: PaintStrings } = {
 		humidityLabel: 'HUMIDITY',
 		nextLabel: 'NEXT',
 		tomorrowWord: 'Tomorrow',
-		offlineLine: 'No connection to the Sideboard server'
+		offlineLine: 'No connection to the Sideboard server',
+		marketsLabel: 'MARKETS'
 	},
 	es: {
 		windLabel: 'VIENTO',
 		humidityLabel: 'HUMEDAD',
 		nextLabel: 'PRÓXIMO',
 		tomorrowWord: 'Mañana',
-		offlineLine: 'Sin conexión con el servidor de Sideboard'
+		offlineLine: 'Sin conexión con el servidor de Sideboard',
+		marketsLabel: 'MERCADOS'
 	}
 };
 

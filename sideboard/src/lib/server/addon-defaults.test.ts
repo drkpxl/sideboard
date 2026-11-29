@@ -173,6 +173,7 @@ const FORM_ORDER = [
 	'commute_sensor',
 	'workday_sensor',
 	'commute_presence',
+	'market_entities',
 	'birdnet_sensor',
 	'bird_max_age_hours',
 	// screen times
@@ -329,7 +330,7 @@ describe('the options form', () => {
 		}
 		for (const k of V1_LISTS) expect(schema[k], k).toEqual(['str']);
 		expect(schema.sensor_places).toEqual([{ entity: 'str', place: 'str' }]);
-		expect(schemaKeys.length).toBe(Object.keys(V1_SCHEMA).length + V1_LISTS.length + 1);
+		expect(schemaKeys.length).toBe(Object.keys(V1_SCHEMA).length + V1_LISTS.length + 2);
 	});
 
 	it('has a schema type the Supervisor knows, and no entity picker type', () => {

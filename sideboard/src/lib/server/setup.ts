@@ -88,7 +88,8 @@ export const FIT: Readonly<Record<string, readonly Clause[]>> = {
 	birdnet_sensor: [{ domain: 'sensor', flag: 'commonName' }],
 	commute_sensor: [{ domain: 'sensor', units: MINUTES }],
 	workday_sensor: [{ domain: 'binary_sensor' }],
-	commute_presence: [{ domain: 'person' }, { domain: 'device_tracker' }]
+	commute_presence: [{ domain: 'person' }, { domain: 'device_tracker' }],
+	market_entities: [{ domain: 'sensor', units: ['usd'] }]
 };
 
 /**
@@ -192,6 +193,7 @@ export function configToOptions(c: Config): Options {
 		commute_sensor: e.commuteSensor ?? '',
 		workday_sensor: e.workdaySensor ?? '',
 		commute_presence: e.commutePresence ?? '',
+		market_entities: [...e.marketEntities],
 		morning_start: padTime(c.dayparts.morningStart),
 		morning_end: padTime(c.dayparts.morningEnd),
 		evening_start: padTime(c.dayparts.eveningStart),
@@ -305,7 +307,8 @@ export const GROUPS: readonly { id: GroupId; keys: readonly string[] }[] = [
 	{ id: 'calendars', keys: ['family_calendar', 'bins_source'] },
 	{ id: 'safety', keys: ['leak_sensors', 'co_sensors', 'smoke_sensors'] },
 	{ id: 'doors', keys: ['door_sensors', 'garage_doors'] },
-	{ id: 'commute', keys: ['commute_sensor', 'workday_sensor', 'commute_presence'] }
+	{ id: 'commute', keys: ['commute_sensor', 'workday_sensor', 'commute_presence'] },
+	{ id: 'markets', keys: ['market_entities'] }
 ];
 
 /** The options whose checkboxes carry a place field. */

@@ -10,6 +10,8 @@
 
 import { now } from '#lib/server/clock.ts';
 import { getConfig } from '#lib/server/config.ts';
+import { getLocale } from '#lib/server/i18n.ts';
+import { ent } from '#lib/server/state.ts';
 import { adviceSentence, binsLine, eveningPrep, nightCondition, outsideTemp } from '#lib/server/derive.ts';
 import { iconPath } from '#lib/server/icons.ts';
 import { paintSentences, paintStrings } from '#lib/server/paint-strings.ts';
@@ -24,6 +26,7 @@ import type {
 	LegacyViewmodel,
 	MorningPaint,
 	PaintRow,
+	MarketQuote,
 	TierItem,
 	TierPaint,
 	Tiers
@@ -46,6 +49,39 @@ const OVERNIGHT_LONG_MAX = 38;
 const TEMP_WARNING = /freeze|frost|cold|winter|heat/i;
 
 const longest = (texts: string[]): number => texts.reduce((m, t) => Math.max(m, [...t].length), 0);
+
+/** Outdoor AQI as a rounded integer, or null when there is no reading. */
+function aqiOut(): number | null {
+	const id = getConfig().entities.outdoorAqi;
+	if (!id) return null;
+	const st = ent(id);
+	const v = st ? Number(st.state) : NaN;
+	return Number.isFinite(v) ? Math.round(v) : null;
+}
+
+/** Up to five quotes, formatted for the evening strip. Skips entities that are missing or not numeric. */
+function marketQuotes(): MarketQuote[] {
+	const ids = getConfig().entities.marketEntities;
+	const out: MarketQuote[] = [];
+	if (ids.length === 0) return out;
+	const nf = new Intl.NumberFormat(getLocale(), { maximumFractionDigits: 2 });
+	for (const id of ids) {
+		const st = ent(id);
+		if (!st) continue;
+		const v = Number(st.state);
+		if (!Number.isFinite(v)) continue;
+		const rawName = typeof st.attributes?.friendly_name === 'string' ? st.attributes.friendly_name : (id.split('.').pop() ?? id);
+		const name = rawName.replace(/,?\s+(Inc|Corp|Co|LLC)\.?$/i, '').trim();
+		const pct = Number(st.attributes?.regularMarketChangePercent);
+		out.push({
+			name,
+			value: nf.format(v),
+			change: Number.isFinite(pct) ? `${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%` : null
+		});
+		if (out.length >= 5) break;
+	}
+	return out;
+}
 
 /** Size classes for the emergency layer: `rows-N` (N capped at 8) plus `long` or `xlong`. */
 export function tierPaint(items: Pick<TierItem, 'text'>[]): TierPaint {
@@ -159,6 +195,9 @@ function eveningPaint(vm: LegacyViewmodel, hour: number, out: number | null): Ev
 	const rail: string[] = [];
 	if (vm.rail.tempIn != null) rail.push(`${vm.rail.tempIn}° ${S.railIn}`);
 	if (out != null) rail.push(`${out}° ${S.railOut}`);
+	const aqi = aqiOut();
+	if (aqi != null) rail.push(`AQI ${aqi}`);
+	const markets = marketQuotes();
 	const len = [...(e.overnight.main || DASH)].length;
 	return {
 		powerBars: barPercents(e.power.hours, hour),
@@ -173,16 +212,21 @@ function eveningPaint(vm: LegacyViewmodel, hour: number, out: number | null): Ev
 		heading: e.tomorrowName ? `${S.tomorrow} · ${e.tomorrowName}` : S.tomorrow,
 		agenda: paintRows(e.agenda, S.allDay),
 		overnightSize: len > OVERNIGHT_LONG_MAX ? 'xlong' : len > OVERNIGHT_MAX ? 'long' : '',
-		prep: eveningPrep(paintSentences())
+		prep: eveningPrep(paintSentences()),
+		...(markets.length > 0
+			? { markets, marketsLabel: paintStrings().marketsLabel }
+			: {})
 	};
 }
 
 function nightTempsLine(vm: LegacyViewmodel, tempOut: number | null): string {
 	const S = vm.strings;
 	const { tempIn } = vm.night;
+	const aqi = aqiOut();
 	const inside = tempIn != null ? `${tempIn}° ${S.insideWord}` : '';
 	const outside = tempOut != null ? `${tempOut}° ${S.outsideWord}` : '';
-	return inside + (tempIn != null && tempOut != null ? `${NBSP}·${NBSP}` : '') + outside;
+	const tail = aqi != null ? `${NBSP}·${NBSP}AQI ${aqi}` : '';
+	return inside + (tempIn != null && tempOut != null ? `${NBSP}·${NBSP}` : '') + outside + tail;
 }
 
 function ambientPaint(vm: LegacyViewmodel, a: Ambient): AmbientPaint {
@@ -199,7 +243,12 @@ function ambientPaint(vm: LegacyViewmodel, a: Ambient): AmbientPaint {
 		condition: a.condition,
 		nextLabel: P.nextLabel,
 		next: a.next ? a.next.text : null,
-		railParts: sunParts(vm)
+		railParts: (() => {
+			const parts = sunParts(vm);
+			const aqi = aqiOut();
+			if (aqi != null) parts.push(`AQI ${aqi}`);
+			return parts;
+		})()
 	};
 }
 
