@@ -317,7 +317,7 @@ function fmtDuration(mins: number): string {
 function eventRow(cal: string, e: CalEvent, tz: string, hour12: boolean): DigestEvent {
 	const t = nowMs();
 	return {
-		calendar: cal,
+		calendar: e.calendar ?? cal,
 		summary: e.summary,
 		start: e.startISO,
 		allDay: e.allDay,

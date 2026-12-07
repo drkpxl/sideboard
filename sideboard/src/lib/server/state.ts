@@ -19,6 +19,8 @@ export interface CalEvent {
 	startISO: string;
 	allDay: boolean;
 	start: Date;
+	/** Source calendar entity when it is not the family calendar. */
+	calendar?: string;
 }
 
 /** A bins pickup: `kind` is e.g. "trash" or "trash & recycling". */

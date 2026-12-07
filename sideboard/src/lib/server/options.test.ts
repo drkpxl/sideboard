@@ -19,6 +19,7 @@ const OPTIONS_110: AddonOptions = {
 	gas_total_entity: 'sensor.test_gas_total',
 	family_calendar: 'calendar.test_family',
 	bins_source: 'calendar.test_bins',
+	school_lunch_calendar: 'calendar.test_lunch',
 	nws_alert_entity: 'sensor.test_nws_alerts',
 	leak_sensors: ['binary_sensor.test_leak_garage', 'binary_sensor.test_leak_meter'],
 	co_sensors: ['sensor.test_co_upstairs'],
@@ -65,6 +66,7 @@ const OPTIONS_V2: AddonOptions = {
 	gas_total_entity: 'sensor.test_gas_total',
 	family_calendar: 'calendar.test_family',
 	bins_source: 'calendar.test_bins',
+	school_lunch_calendar: 'calendar.test_lunch',
 	nws_alert_entity: 'sensor.test_nws_alerts',
 	leak_sensors: ['binary_sensor.test_leak_garage', 'binary_sensor.test_leak_meter'],
 	co_sensors: ['sensor.test_co_upstairs'],
@@ -160,6 +162,7 @@ describe('a full v2 options file', () => {
 		expect(e.gasTotal).toBe('sensor.test_gas_total');
 		expect(e.familyCalendar).toBe('calendar.test_family');
 		expect(e.binsSource).toBe('calendar.test_bins');
+		expect(e.schoolLunchCalendar).toBe('calendar.test_lunch');
 		expect(e.nwsAlertEntity).toBe('sensor.test_nws_alerts');
 		expect(e.leakSensors).toEqual([
 			'binary_sensor.test_leak_garage',

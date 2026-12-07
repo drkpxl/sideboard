@@ -1,5 +1,5 @@
 name: Sideboard
-version: "3.0.5"
+version: "3.1.0"
 slug: sideboard
 description: An LLM-first wall board for the kitchen tablet. One model composes the calm screen every 15 minutes from your sensors; safety always stays in code.
 url: https://github.com/drkpxl/sideboard
@@ -29,6 +29,7 @@ options:
   gas_total_entity: sensor.gas_consumption
   family_calendar: calendar.steve_stacey
   bins_source: calendar.reminders
+  school_lunch_calendar: calendar.emmie_school_lunch
   nws_alert_entity: sensor.nws_alerts_lakewood_nws_alerts_alerts
   leak_sensors:
     - binary_sensor.basement_water_leak_sensor_safety
@@ -137,6 +138,7 @@ schema:
   gas_total_entity: str?
   family_calendar: str
   bins_source: str?
+  school_lunch_calendar: str?
   nws_alert_entity: str?
   leak_sensors:
     - str

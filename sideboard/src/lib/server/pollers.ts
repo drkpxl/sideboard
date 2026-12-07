@@ -71,25 +71,37 @@ function normEvent(e: any): CalEvent {
 export async function pollCalendar(): Promise<void> {
 	const cal = getConfig().entities.familyCalendar;
 	if (!cal) return;
+	const lunch = getConfig().entities.schoolLunchCalendar;
 	const mid = localMidnight();
 	const ranges = [
 		[mid, addDays(mid, 1)],
 		[addDays(mid, 1), addDays(mid, 2)]
 	];
-	const [today, tomorrow] = await Promise.all(
-		ranges.map(([a, b]) =>
-			ha(`/api/calendars/${cal}?start=${a.toISOString()}&end=${b.toISOString()}`)
-		)
-	);
-	const prep = (evts: any[]) =>
+	const fetchCal = (id: string, [a, b]: Date[]): Promise<any[]> =>
+		ha(`/api/calendars/${id}?start=${a.toISOString()}&end=${b.toISOString()}`);
+	const [today, tomorrow] = await Promise.all(ranges.map((r) => fetchCal(cal, r)));
+	// The lunch calendar is optional: if it fails, the family agenda still paints.
+	let lunchToday: any[] = [];
+	let lunchTomorrow: any[] = [];
+	if (lunch && lunch !== cal) {
+		try {
+			[lunchToday, lunchTomorrow] = await Promise.all(ranges.map((r) => fetchCal(lunch, r)));
+		} catch {
+			lunchToday = [];
+			lunchTomorrow = [];
+		}
+	}
+	const prep = (evts: any[], source?: string) =>
 		evts
 			.map(normEvent)
 			.filter((e) => e.summary)
-			.sort((a, b) =>
-				a.allDay !== b.allDay ? (a.allDay ? -1 : 1) : a.start.getTime() - b.start.getTime()
-			);
-	S.calToday = prep(today);
-	S.calTomorrow = prep(tomorrow);
+			.map((e) => (source ? { ...e, calendar: source } : e));
+	const order = (evts: CalEvent[]) =>
+		evts.sort((a, b) =>
+			a.allDay !== b.allDay ? (a.allDay ? -1 : 1) : a.start.getTime() - b.start.getTime()
+		);
+	S.calToday = order([...prep(today), ...prep(lunchToday, lunch ?? undefined)]);
+	S.calTomorrow = order([...prep(tomorrow), ...prep(lunchTomorrow, lunch ?? undefined)]);
 }
 
 export async function pollBins(): Promise<void> {

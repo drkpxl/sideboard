@@ -1,5 +1,9 @@
 # Changelog
 
+## 3.1.0
+
+- **A second calendar: school lunch.** New option `school_lunch_calendar` (a `calendar.*` entity, for example Emmie's lunch Local Calendar). Its events for today and tomorrow are merged into the agenda the model sees, tagged with their own calendar. It is optional: if it is empty, or Home Assistant cannot return it, the family calendar paints exactly as before.
+
 ## 3.0.5
 
 - **Exact countdowns in code.** `digest.next_event` now includes `in_minutes`, `in_text` (e.g. `in 4 hours`), and full AM/PM local clock strings (`4:00 PM`, `11:55 AM`) so the model never miscalculates how far away an event is.

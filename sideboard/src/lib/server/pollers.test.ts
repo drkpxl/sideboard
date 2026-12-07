@@ -175,6 +175,37 @@ describe('pollers: same requests as 1.x', () => {
 		expect(S.calTomorrow.map((e) => e.summary)).toEqual(['Test Tomorrow']);
 	});
 
+	it('pollCalendar merges the school lunch calendar and tags its events', async () => {
+		setup({
+			now: '2026-03-11T19:00:00Z',
+			config: { entities: { schoolLunchCalendar: 'calendar.test_lunch' } }
+		});
+		const calls = fakeFetch((url) =>
+			url.includes('calendar.test_lunch')
+				? [{ summary: 'Test lunch: pizza', start: { dateTime: '2026-03-11T18:30:00Z' } }]
+				: [{ summary: 'Test family', start: { dateTime: '2026-03-11T20:00:00Z' } }]
+		);
+		await pollCalendar();
+		expect(calls.filter((c) => c.url.includes('calendar.test_lunch'))).toHaveLength(2);
+		expect(S.calToday.map((e) => [e.summary, e.calendar])).toEqual([
+			['Test lunch: pizza', 'calendar.test_lunch'],
+			['Test family', undefined]
+		]);
+	});
+
+	it('pollCalendar keeps the family agenda when the lunch calendar fails', async () => {
+		setup({
+			now: '2026-03-11T19:00:00Z',
+			config: { entities: { schoolLunchCalendar: 'calendar.test_lunch' } }
+		});
+		fakeFetch((url) => {
+			if (url.includes('calendar.test_lunch')) throw new Error('boom');
+			return [{ summary: 'Test family', start: { dateTime: '2026-03-11T20:00:00Z' } }];
+		});
+		await pollCalendar();
+		expect(S.calToday.map((e) => e.summary)).toEqual(['Test family']);
+	});
+
 	it('pollCalendar does nothing without a calendar', async () => {
 		setup({ now: '2026-03-11T19:00:00Z', config: { entities: { familyCalendar: null } } });
 		const calls = fakeFetch(() => []);

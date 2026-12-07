@@ -43,6 +43,7 @@ export function testConfig(): Config {
 			gasTotal: 'sensor.test_gas_total',
 			familyCalendar: 'calendar.test_family',
 			binsSource: 'calendar.test_bins',
+			schoolLunchCalendar: null,
 			nwsAlertEntity: null,
 			leakSensors: [ID.leakGarage, ID.leakMeter],
 			coSensors: [ID.co],

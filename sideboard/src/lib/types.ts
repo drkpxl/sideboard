@@ -71,6 +71,7 @@ export interface RawEntities {
 	gasTotal?: string | null;
 	familyCalendar?: string | null;
 	binsSource?: string | null;
+	schoolLunchCalendar?: string | null;
 	nwsAlertEntity?: string | null;
 	leakSensors?: (string | null)[] | null;
 	coSensors?: (string | null)[] | null;
@@ -126,6 +127,8 @@ export interface Entities {
 	familyCalendar: string | null;
 	/** `calendar.*` or `todo.*` entity. */
 	binsSource: string | null;
+	/** Optional second `calendar.*` entity (Emmie's school lunch) merged into today and tomorrow. */
+	schoolLunchCalendar: string | null;
 	nwsAlertEntity: string | null;
 	/** Expected to be `binary_sensor` entities: `on` means leak. */
 	leakSensors: string[];
@@ -265,6 +268,7 @@ export interface AddonOptions {
 	gas_total_entity?: string;
 	family_calendar?: string;
 	bins_source?: string;
+	school_lunch_calendar?: string;
 	nws_alert_entity?: string;
 	leak_sensors?: string[];
 	co_sensors?: string[];

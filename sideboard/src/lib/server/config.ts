@@ -44,6 +44,7 @@ const SINGLE_KEYS = [
 	'gasTotal',
 	'familyCalendar',
 	'binsSource',
+	'schoolLunchCalendar',
 	'nwsAlertEntity',
 	'radonSensor',
 	'birdnetSensor',

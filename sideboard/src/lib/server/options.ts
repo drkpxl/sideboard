@@ -97,6 +97,7 @@ export function optionsToConfig(o: AddonOptions): RawConfig {
 			gasTotal: s(o.gas_total_entity),
 			familyCalendar: s(o.family_calendar),
 			binsSource: s(o.bins_source),
+			schoolLunchCalendar: s(o.school_lunch_calendar),
 			nwsAlertEntity: s(o.nws_alert_entity),
 			leakSensors: list(o.leak_sensors),
 			coSensors: list(o.co_sensors),
