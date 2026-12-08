@@ -59,7 +59,7 @@ Authentication is handled through the Supervisor — the add-on never needs a to
 | `water_today_entity` | Same idea for water |
 | `gas_total_entity` | A **cumulative** gas meter; the day total is computed as the delta since midnight. ft³ meters are shown in therms, anything else in its own unit |
 | `family_calendar` | The calendar for agenda, countdown, and "first up tomorrow" |
-| `school_lunch_calendar` | Optional second `calendar.*` entity (a school lunch calendar). Its events for today and tomorrow join the family agenda; leave empty to skip |
+| `calendars` | Optional list of extra `calendar.*` entities (for example a school lunch calendar). Their events for today and tomorrow join the family agenda, each tagged with its source; one that fails to load is skipped. Leave empty for the family calendar alone |
 | `bins_source` | A `calendar.*` or `todo.*` entity holding waste-collection reminders. Event/item titles are matched for *trash / garbage / recycling / compost* keywords |
 | `nws_alert_entity` | Optional sensor from the [NWS Alerts](https://github.com/finity69x2/nws_alerts) HACS integration; if set it becomes the warning source |
 | `leak_sensors` | List of `binary_sensor` entities. A leak raises an Emergency. An entity of another kind whose state is not a number is reported as offline |

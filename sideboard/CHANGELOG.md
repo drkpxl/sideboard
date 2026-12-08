@@ -1,8 +1,12 @@
 # Changelog
 
+## 3.2.0
+
+- **Any number of agenda calendars.** New option `calendars` is a list of `calendar.*` entities merged into today and tomorrow beside `family_calendar`, each event tagged with its own calendar. `family_calendar` keeps working as the main calendar and is never fetched twice if it also appears in the list. A calendar that fails to load is skipped; the others still paint. This replaces the 3.1.0 `school_lunch_calendar` option: move its value into `calendars`.
+
 ## 3.1.0
 
-- **A second calendar: school lunch.** New option `school_lunch_calendar` (a `calendar.*` entity, for example Emmie's lunch Local Calendar). Its events for today and tomorrow are merged into the agenda the model sees, tagged with their own calendar. It is optional: if it is empty, or Home Assistant cannot return it, the family calendar paints exactly as before.
+- **A second calendar: school lunch.** Option `school_lunch_calendar` (replaced in 3.2.0 by the `calendars` list) (a `calendar.*` entity, for example Emmie's lunch Local Calendar). Its events for today and tomorrow are merged into the agenda the model sees, tagged with their own calendar. It is optional: if it is empty, or Home Assistant cannot return it, the family calendar paints exactly as before.
 
 ## 3.0.5
 

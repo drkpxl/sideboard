@@ -71,7 +71,7 @@ function normEvent(e: any): CalEvent {
 export async function pollCalendar(): Promise<void> {
 	const cal = getConfig().entities.familyCalendar;
 	if (!cal) return;
-	const lunch = getConfig().entities.schoolLunchCalendar;
+	const extras = [...new Set(getConfig().entities.calendars)].filter((id) => id !== cal);
 	const mid = localMidnight();
 	const ranges = [
 		[mid, addDays(mid, 1)],
@@ -80,28 +80,34 @@ export async function pollCalendar(): Promise<void> {
 	const fetchCal = (id: string, [a, b]: Date[]): Promise<any[]> =>
 		ha(`/api/calendars/${id}?start=${a.toISOString()}&end=${b.toISOString()}`);
 	const [today, tomorrow] = await Promise.all(ranges.map((r) => fetchCal(cal, r)));
-	// The lunch calendar is optional: if it fails, the family agenda still paints.
-	let lunchToday: any[] = [];
-	let lunchTomorrow: any[] = [];
-	if (lunch && lunch !== cal) {
-		try {
-			[lunchToday, lunchTomorrow] = await Promise.all(ranges.map((r) => fetchCal(lunch, r)));
-		} catch {
-			lunchToday = [];
-			lunchTomorrow = [];
-		}
-	}
 	const prep = (evts: any[], source?: string) =>
 		evts
 			.map(normEvent)
 			.filter((e) => e.summary)
 			.map((e) => (source ? { ...e, calendar: source } : e));
+	let todayAll = prep(today);
+	let tomorrowAll = prep(tomorrow);
+	// Extra calendars are optional: one that fails is skipped, the rest still paint.
+	const more = await Promise.all(
+		extras.map(async (id) => {
+			try {
+				const [t, n] = await Promise.all(ranges.map((r) => fetchCal(id, r)));
+				return [prep(t, id), prep(n, id)] as const;
+			} catch {
+				return [[], []] as const;
+			}
+		})
+	);
+	for (const [t, n] of more) {
+		todayAll = todayAll.concat(t);
+		tomorrowAll = tomorrowAll.concat(n);
+	}
 	const order = (evts: CalEvent[]) =>
 		evts.sort((a, b) =>
 			a.allDay !== b.allDay ? (a.allDay ? -1 : 1) : a.start.getTime() - b.start.getTime()
 		);
-	S.calToday = order([...prep(today), ...prep(lunchToday, lunch ?? undefined)]);
-	S.calTomorrow = order([...prep(tomorrow), ...prep(lunchTomorrow, lunch ?? undefined)]);
+	S.calToday = order(todayAll);
+	S.calTomorrow = order(tomorrowAll);
 }
 
 export async function pollBins(): Promise<void> {

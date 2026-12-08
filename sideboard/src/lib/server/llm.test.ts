@@ -44,7 +44,7 @@ const baseConfig = (): Config =>
 			gasTotal: null,
 			familyCalendar: 'calendar.steve_stacey',
 			binsSource: null,
-			schoolLunchCalendar: null,
+			calendars: [],
 			nwsAlertEntity: null,
 			leakSensors: ['binary_sensor.basement_water_leak_sensor_safety'],
 			coSensors: [],
